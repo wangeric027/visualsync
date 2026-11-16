@@ -30,6 +30,14 @@ class SpeechAlignmentTests(unittest.TestCase):
             self.assertEqual(Fraction(result['candidates'][0]['offset']),Fraction(shift,25))
             self.assertGreaterEqual(result['candidates'][0]['supporting_intervals'],3)
 
+    def test_absent_audio_intervals_reduce_coverage_not_agreement(self):
+        video=sequence(self.signal)
+        audio=sequence(self.signal[:150],start=8)
+        result=align_speech(video,audio,max_offset=2)
+        self.assertEqual(result['status'],'proposed',result)
+        self.assertEqual(result['candidates'][0]['interval_agreement'],1.)
+        self.assertLess(result['candidates'][0]['overlap_fraction'],1.)
+
     def test_repeated_dialogue_retains_alternatives(self):
         audio=np.concatenate([self.signal,self.signal])
         result=align_speech(sequence(self.signal),sequence(audio),max_offset=15)

@@ -101,16 +101,20 @@ def align_speech(visual: FeatureSequence, audio: FeatureSequence, max_offset=30)
         result['warnings'].append('Insufficient overlapping speech inside the search range')
         return result
     # Evaluate coarse grid at native feature resolution for a comparable baseline.
-    baseline=[aggregate(scores(s)) for s in coarse_offsets]
-    baseline=[v for v in baseline if math.isfinite(v)]
-    median=float(np.median(baseline))
+    baseline=[]
+    for s in coarse_offsets:
+        distances=scores(s)
+        if np.isfinite(distances).sum()>=3:
+            baseline.append(float(np.nanmean(distances)))
+    median=float(np.median(baseline)) if baseline else aggregate(fine[peaks[0]])
     votes=[]
     for i in range(len(intervals)):
         available=[s for s in fine if np.isfinite(fine[s][i])]
         votes.append(min(available,key=lambda s:fine[s][i]) if available else None)
     for s in peaks:
         values=fine[s]; support=int(np.isfinite(values).sum())
-        agreement=sum(v is not None and abs(v-s)<=2 for v in votes)/len(intervals)
+        agreement=sum(np.isfinite(values[i]) and v is not None and abs(v-s)<=2
+                      for i,v in enumerate(votes))/support
         result['candidates'].append({'offset':str(Fraction(s,25)), 'mean_distance':aggregate(values),
             'prominence':median-aggregate(values),'supporting_intervals':support,
             'interval_agreement':agreement,'overlap_fraction':support/len(intervals),

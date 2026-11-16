@@ -41,10 +41,18 @@ class SlatePair:
 
 
 @dataclass(frozen=True)
+class SpeechPair:
+    video_id: str
+    audio_id: str
+    channel: int = 0
+
+
+@dataclass(frozen=True)
 class AnalysisInput:
     assets: tuple[Asset, ...]
     anchors: tuple[Anchor, ...]
     slate_pairs: tuple[SlatePair, ...] = ()
+    speech_pairs: tuple[SpeechPair, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -112,13 +120,20 @@ def load_manifest(path: Path) -> Manifest:
             roi = pair.get('roi')
             validate_roi(roi)
             slate_pairs.append(SlatePair(pair['video_id'], pair['audio_id'], channel, tuple(roi) if roi is not None else None))
+        speech_pairs = []
+        for pair in data.get('speech_pairs', []):
+            channel = pair.get('channel', 0)
+            if type(channel) is not int or channel < 0:
+                raise ValueError('Speech channel must be a nonnegative integer')
+            speech_pairs.append(SpeechPair(pair['video_id'], pair['audio_id'], channel))
         truth = tuple(TruthPair(t['video_id'], t['audio_id'], rational(t['offset'])) for t in data['ground_truth'])
         videos = {a.id for a in assets if a.kind == 'video'}
         audios = {a.id for a in assets if a.kind == 'audio'}
         validate_pairs(anchors, videos, audios)
         validate_pairs(truth, videos, audios)
         validate_pairs(slate_pairs, videos, audios)
-        return Manifest(data['name'], AnalysisInput(tuple(assets), anchors, tuple(slate_pairs)), truth, hashlib.sha256(raw).hexdigest())
+        validate_pairs(speech_pairs, videos, audios)
+        return Manifest(data['name'], AnalysisInput(tuple(assets), anchors, tuple(slate_pairs), tuple(speech_pairs)), truth, hashlib.sha256(raw).hexdigest())
     except (KeyError, TypeError, AttributeError) as exc:
         raise ValueError(f'Malformed benchmark manifest: {exc}') from exc
 

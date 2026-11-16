@@ -41,13 +41,16 @@ def _read(pipe,size,deadline,allow_eof=False):
     return b''.join(chunks)
 
 
-def iter_video_frames(path: Path, roi=None, max_frames=300000):
+def iter_video_frames(path: Path, roi=None, max_frames=300000, pixel_format="gray", timeout=300):
     validate_roi(roi)
     if type(max_frames) is not int or max_frames<=0:
         raise ValueError('Video frame limit must be a positive integer')
-    deadline=monotonic()+300
+    if pixel_format not in ("gray", "bgr24") or not 0 < timeout <= 7200:
+        raise ValueError("Invalid video decode configuration")
+    channels = 3 if pixel_format == "bgr24" else 1
+    deadline=monotonic()+timeout
     with tempfile.TemporaryFile() as errors:
-        process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('_slate_decode.py')),str(Path(path).resolve())],
+        process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('_slate_decode.py')),str(Path(path).resolve()),pixel_format],
                                  stdout=subprocess.PIPE,stderr=errors,bufsize=0)
         try:
             origin=None; previous=None; index=0
@@ -57,7 +60,7 @@ def iter_video_frames(path: Path, roi=None, max_frames=300000):
                 pts,num,den,width,height=HEADER.unpack(header)
                 if not 0<width<=640 or not 0<height<=640 or num<=0 or den<=0:
                     raise ValueError('Invalid video decoder frame metadata')
-                payload=_read(process.stdout,width*height,deadline)
+                payload=_read(process.stdout,width*height*channels,deadline)
                 timestamp=pts*Fraction(num,den)
                 if origin is None:
                     origin=timestamp
@@ -65,7 +68,7 @@ def iter_video_frames(path: Path, roi=None, max_frames=300000):
                 if previous is not None and timestamp<=previous:
                     raise ValueError('Decoded video timestamps must strictly increase')
                 previous=timestamp
-                gray=np.frombuffer(payload,np.uint8).reshape(height,width)
+                gray=np.frombuffer(payload,np.uint8).reshape((height,width,3) if channels==3 else (height,width))
                 if roi is not None:
                     x,y,w,h=roi
                     gray=gray[round(y*height):round((y+h)*height),round(x*width):round((x+w)*width)]

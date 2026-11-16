@@ -27,16 +27,35 @@ def main(argv=None) -> int:
     benchmark.add_argument('manifest', type=Path)
     benchmark.add_argument('--database', type=Path, required=True)
     benchmark.add_argument('--report', type=Path, required=True)
-    benchmark.add_argument('--method', choices=['baseline','slate'], default='baseline')
+    benchmark.add_argument('--method', choices=['baseline','slate','speech'], default='baseline')
+    benchmark.add_argument('--models', type=Path)
+    benchmark.add_argument('--max-offset', type=float, default=30)
     slate = commands.add_parser('slate', help='Analyze a known video/WAV pair with visual slate detection')
     slate.add_argument('video', type=Path)
     slate.add_argument('audio', type=Path)
     slate.add_argument('--channel', type=int, default=0)
     slate.add_argument('--roi', type=float, nargs=4, metavar=('X','Y','WIDTH','HEIGHT'))
     slate.add_argument('--report', type=Path)
+    speech = commands.add_parser('speech', help='Analyze a known silent video/external WAV speech pair')
+    speech.add_argument('video', type=Path)
+    speech.add_argument('audio', type=Path)
+    speech.add_argument('--models', type=Path, required=True)
+    speech.add_argument('--channel', type=int, default=0)
+    speech.add_argument('--max-offset', type=float, default=30, help='Search +/- seconds, at most 300')
+    speech.add_argument('--cache', type=Path, help='Optional local feature cache; omit for cold analysis')
+    speech.add_argument('--report', type=Path)
+    models = commands.add_parser('models', help='Explicit model setup (network access only during install)')
+    models.add_argument('action', choices=['install','verify'])
+    models.add_argument('directory', type=Path)
     args = parser.parse_args(argv)
     try:
-        if args.command == 'fixture':
+        if args.command == 'models':
+            from .speech_models import install_models, ModelBundle
+            if args.action == 'install': result=install_models(args.directory)
+            else:
+                bundle=ModelBundle(args.directory)
+                result={'directory':str(bundle.directory),'sha256':bundle.hashes,'signature':bundle.signature}
+        elif args.command == 'fixture':
             if args.slate:
                 from .slate import require_slate
                 require_slate()
@@ -45,16 +64,20 @@ def main(argv=None) -> int:
             else:
                 result = {'manifest': str(create_fixture(args.directory))}
         elif args.command == 'benchmark':
-            result = run_benchmark(args.manifest, args.database, args.report, args.method)
-        elif args.command == 'slate':
+            result = run_benchmark(args.manifest, args.database, args.report, args.method, args.models, args.max_offset)
+        elif args.command in ('slate','speech'):
             if args.report is not None:
                 target=args.report.resolve()
                 if target in (args.video.resolve(),args.audio.resolve()):
                     raise ValueError('Report must not overwrite source media')
                 if target.exists():
                     raise FileExistsError(f'Report already exists: {target}')
-            from .slate import analyze_paths
-            result=analyze_paths(args.video,args.audio,args.channel,args.roi)
+            if args.command == 'slate':
+                from .slate import analyze_paths
+                result=analyze_paths(args.video,args.audio,args.channel,args.roi)
+            else:
+                from .speech import analyze_paths
+                result=analyze_paths(args.video,args.audio,args.models,args.channel,args.max_offset,args.cache)
             if args.report is not None:
                 target.parent.mkdir(parents=True,exist_ok=True)
                 _write_report(target,result)

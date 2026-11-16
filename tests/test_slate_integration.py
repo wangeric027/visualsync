@@ -43,7 +43,7 @@ class SlateIntegrationTests(unittest.TestCase):
         self.assertEqual(len(ambiguous['candidates']),2)
         self.assertEqual(ambiguous['confidence'],'uncalibrated')
         self.assertTrue(report['environment']['slate_dependencies']['av'])
-        with sqlite3.connect(self.root/'slate.sqlite3') as db:
+        with contextlib.closing(sqlite3.connect(self.root/'slate.sqlite3')) as db:
             review=json.loads(db.execute('SELECT results FROM runs').fetchone()[0])
             self.assertEqual(review['pair_evidence'],report['pair_evidence'])
             self.assertEqual(review['unmatched_videos'],['ambiguous-video'])

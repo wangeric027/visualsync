@@ -60,14 +60,20 @@ def _write_report(path, report):
             temporary.unlink(missing_ok=True)
 
 
-def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str = 'baseline') -> dict:
-    if method not in ('baseline','slate'):
+def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str = 'baseline', models: Path | None = None, max_offset=30) -> dict:
+    if method not in ('baseline','slate','speech'):
         raise ValueError('Unknown analysis method')
     preflight_started = perf_counter()
     manifest_path, database, report = (Path(p).resolve() for p in (manifest_path, database, report))
     manifest = load_manifest(manifest_path)
     if method == 'slate' and not manifest.inputs.slate_pairs:
         raise ValueError('SlateSync requires explicit known slate_pairs')
+    if method == 'speech':
+        if not manifest.inputs.speech_pairs:
+            raise ValueError('SpeechSync requires explicit known speech_pairs')
+        if models is None: raise ValueError('SpeechSync requires --models DIRECTORY')
+        from .speech import validate_search
+        validate_search(max_offset)
     protected = {manifest_path, *(a.path for a in manifest.inputs.assets)}
     protect_sources(database, protected)
     if report in protected or report in database_paths(database):
@@ -79,6 +85,12 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
     if method == 'slate':
         from .slate import require_slate
         environment['slate_dependencies'] = require_slate()
+    if method == 'speech':
+        from .speech_models import require_speech, MODEL_FILES
+        environment['speech_dependencies'] = require_speech()
+        protected.update((Path(models)/name).resolve() for name in MODEL_FILES)
+        protect_sources(database, protected)
+        if report in protected: raise ValueError('Report must not overwrite model files')
     database.parent.mkdir(parents=True, exist_ok=True)
     report.parent.mkdir(parents=True, exist_ok=True)
     preflight_seconds = perf_counter() - preflight_started
@@ -92,14 +104,20 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
                 for asset in manifest.inputs.assets:
                     if imported[asset.id]['sha256'] != asset.sha256:
                         raise ValueError(f'Source changed after preflight: {asset.id}')
+                if method == 'speech' and any(Fraction(a['metadata']['duration'])>1800 for a in imported.values()):
+                    raise ValueError('SpeechSync input duration limit is 1800 seconds per file')
                 for anchor in (manifest.inputs.anchors if method == 'baseline' else ()):
                     duration = Fraction(imported[anchor.video_id]['metadata']['duration'])
                     if anchor.video_time >= duration:
                         raise ValueError(f'Visual anchor outside video duration: {anchor.video_id}')
             pair_evidence = []
-            with _stage(stages, 'baseline' if method == 'baseline' else 'slate_sync'):
+            with _stage(stages, 'baseline' if method == 'baseline' else method+'_sync'):
                 if method == 'baseline':
                     predictions = analyze(manifest.inputs)
+                elif method == 'speech':
+                    from .speech import analyze_speech
+                    predictions, pair_evidence = analyze_speech(manifest.inputs, models, max_offset)
+                    environment['model_versions'] = {e['model_signature']:e['model_sha256'] for e in pair_evidence}
                 else:
                     from .slate import analyze_slate
                     predictions, pair_evidence = analyze_slate(manifest.inputs)
@@ -128,7 +146,7 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
         'environment': environment, 'feature_cache': 'none',
         'os_page_cache': 'uncontrolled; checksum preflight reads all sources',
         'release_gate_eligible': False,
-        'limitations': [('Known-pair baseline uses supplied visual anchors, not slate or speech detection.' if method == 'baseline' else 'Experimental known-pair geometric SlateSync; real-footage accuracy and timing uncertainty unvalidated.'),
+        'limitations': [('Known-pair baseline uses supplied visual anchors, not slate or speech detection.' if method == 'baseline' else ('Experimental known-pair SpeechSync; real-footage accuracy and thresholds unvalidated.' if method == 'speech' else 'Experimental known-pair geometric SlateSync; real-footage accuracy and timing uncertainty unvalidated.')),
                         'Confidence is uncalibrated; every result requires human review.',
                         'Synthetic results cannot qualify B1, matching recall, or the 600-second release target.'],
         'analysis_seconds': analysis_seconds, 'stages_seconds': stages,
