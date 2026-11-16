@@ -1,7 +1,6 @@
 """Isolated source-PTS decoding with bounded image memory and explicit limits."""
 from dataclasses import dataclass
 from fractions import Fraction
-import math
 import os
 from pathlib import Path
 import select
@@ -24,14 +23,7 @@ class DecodedFrame:
     image: np.ndarray
 
 
-def validate_roi(roi):
-    if roi is None:
-        return
-    if len(roi)!=4 or any(isinstance(v,bool) or not isinstance(v,(int,float)) or not math.isfinite(v) for v in roi):
-        raise ValueError('ROI must contain four finite normalized numbers')
-    x,y,w,h=roi
-    if x<0 or y<0 or w<=0 or h<=0 or x+w>1 or y+h>1:
-        raise ValueError('ROI must lie inside normalized image bounds')
+from .slate_types import validate_roi
 
 
 def _read(pipe,size,deadline,allow_eof=False):

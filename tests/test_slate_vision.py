@@ -41,3 +41,14 @@ class VisionTests(unittest.TestCase):
                 pose=observe_slate(render_slate(angle)) if angle is not None else None
                 results.extend(tracker.update(pose,F(i,24),i))
             self.assertEqual(results,[])
+
+    def test_mirrored_scaled_and_softened_clappers_remain_detectable(self):
+        transforms=(lambda f:np.fliplr(f).copy(),lambda f:cv2.resize(f,None,fx=.75,fy=.75),
+                    lambda f:cv2.GaussianBlur(f,(3,3),.6))
+        for transform in transforms:
+            tracker=ClosureTracker(); events=[]
+            for i,angle in enumerate((32,24,16,8,0,0)):
+                pose=observe_slate(transform(render_slate(angle)))
+                events.extend(tracker.update(pose,F(i,24),i))
+            self.assertEqual(len(events),1)
+            self.assertEqual(events[0].first_closed,F(1,6))

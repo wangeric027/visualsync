@@ -10,6 +10,9 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = []
 
+[project.optional-dependencies]
+slate = ["numpy>=2,<3", "opencv-python-headless>=4.10,<5", "av>=14,<18"]
+
 [project.scripts]
 visualsync = "visualsync.cli:main"
 
