@@ -6,6 +6,7 @@ import sys
 import wave
 
 from .manifest import AnalysisInput
+from .media import validate_wave_container
 from .timing import sample_seconds, sync_offset
 
 
@@ -23,6 +24,8 @@ def _samples(source, channel):
     channels = source.getnchannels()
     position = 0
     while raw := source.readframes(8192):
+        if len(raw) % (channels * 2):
+            raise ValueError('Invalid or truncated PCM16 frame')
         samples = array('h')
         samples.frombytes(raw)
         if sys.byteorder != 'little':
@@ -30,10 +33,13 @@ def _samples(source, channel):
         for index in range(channel, len(samples), channels):
             yield position, abs(samples[index])
             position += 1
+    if position != source.getnframes():
+        raise ValueError('Invalid or truncated PCM16 WAV payload')
 
 
 def _peak_time(path, channel):
     try:
+        validate_wave_container(path)
         with wave.open(str(path), 'rb') as source:
             if source.getsampwidth() != 2 or source.getcomptype() != 'NONE':
                 raise ValueError('Baseline supports uncompressed PCM16 WAV only')

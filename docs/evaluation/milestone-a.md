@@ -14,7 +14,7 @@ JSON fields:
 
 Both anchors and labels enforce one-to-one relationships independently. The baseline receives only `AnalysisInput(assets, anchors)`; it cannot read ground truth through its interface. The fixture generator knows the mathematical construction and writes those independent expected offsets. Future model adapters must preserve label separation.
 
-Source-relative elapsed times use zero at the first presentation/sample position. Imported raw PTS/start metadata remains available for adapters to normalize nonzero stream starts explicitly. The current known-pair fixture uses zero-start sources.
+Source-relative elapsed times use zero at the first presentation/sample position. Imported raw PTS/start metadata remains available. Source duration prefers primary-stream duration ticks or duration; FFmpeg Matroska end-time tags are normalized against stream start. Unknown nonzero-start duration conventions are rejected rather than guessed. The basic fixture uses zero-start sources; regression tests generate shifted sources.
 
 `visualsync fixture NEW_DIRECTORY` is the executable schema example. Generated video/container bytes may differ across FFmpeg versions; each generated manifest captures its exact files. Reuse immutable generated files and their manifest for comparable repeat measurements and record the tool versions.
 
@@ -45,3 +45,9 @@ Failed processing runs are marked failed with an error. A process killed abruptl
 All-zero predictions therefore have zero recall/coverage when eligible assets exist, not perfect accuracy. Report pairing and timing metrics together: timing success on one correct prediction cannot hide many failed pairings.
 
 The recorded memory measure is the Python process's lifetime peak RSS. It excludes FFmpeg/FFprobe child memory and does not represent Apple unified-memory pressure or full-run system peak. Hardware/model/OS/tool details are recorded when available; power state and storage device require manual recording before official benchmarks. No claim is made that system-level profiling or B1–B6 qualification is implemented.
+
+## Import integrity and cost
+
+Import validates RIFF/WAVE chunk extents and performs a complete FFprobe packet scan with output discarded. Error diagnostics reject the asset even if FFprobe exits successfully. This catches truncated WAV and MKV containers without retaining decoded media or packet lists in memory. It is a container-integrity check, not exhaustive decode validation of every encoded frame. RF64 and other non-RIFF formats rely on FFprobe. Each probe/validation subprocess has a 60-second timeout and fails explicitly on timeout.
+
+The extra scan and full SHA-256 reads prioritize correctness in Milestone A and count inside probing/indexing time. Large-project performance is not yet optimized. See the [FFprobe packet inspection documentation](https://ffmpeg.org/ffprobe.html) for the underlying validation interface.

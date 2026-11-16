@@ -8,7 +8,7 @@ import sys
 
 from .fixtures import create_fixture
 from .runner import run_benchmark
-from .storage import AssetStore
+from .storage import AssetStore, protect_sources
 
 
 def main(argv=None) -> int:
@@ -33,8 +33,8 @@ def main(argv=None) -> int:
         elif args.command == 'benchmark':
             result = run_benchmark(args.manifest, args.database, args.report)
         else:
-            if args.command == 'import' and args.database.resolve() == args.path.resolve():
-                raise ValueError('Database must not be source media')
+            if args.command == 'import':
+                protect_sources(args.database, [args.path])
             with AssetStore(args.database) as store:
                 result = store.import_asset(args.path, args.kind) if args.command == 'import' else store.list_assets()
         print(json.dumps(result, indent=2, allow_nan=False))

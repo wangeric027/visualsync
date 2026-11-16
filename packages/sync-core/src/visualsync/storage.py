@@ -8,6 +8,17 @@ import uuid
 from .media import MediaError, fingerprint, probe
 
 
+def database_paths(database: Path) -> set[Path]:
+    database = Path(database).resolve()
+    return {Path(str(database) + suffix).resolve()
+            for suffix in ('', '-journal', '-wal', '-shm')}
+
+
+def protect_sources(database: Path, sources) -> None:
+    if database_paths(database) & {Path(p).resolve() for p in sources}:
+        raise ValueError('Database and SQLite sidecars must not be source media or manifest')
+
+
 def signature(path: Path) -> tuple[int, int, int, int]:
     stat = path.stat()
     return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns
@@ -15,6 +26,7 @@ def signature(path: Path) -> tuple[int, int, int, int]:
 
 class AssetStore:
     def __init__(self, database: Path):
+        self.database = Path(database)
         self.connection = sqlite3.connect(database)
         self.connection.row_factory = sqlite3.Row
         self.connection.executescript('''
@@ -37,6 +49,7 @@ class AssetStore:
         self.connection.close()
 
     def import_asset(self, path: Path, kind: str) -> dict:
+        protect_sources(self.database, [path])
         if kind not in ('audio', 'video'):
             raise MediaError('Asset kind must be video or audio')
         path = Path(path).resolve()

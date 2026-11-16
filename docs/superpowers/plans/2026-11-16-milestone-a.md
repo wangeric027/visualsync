@@ -38,10 +38,10 @@ Implement inline in the current empty checkout on `codex/milestone-a`, with a fr
 
 **Interfaces:** `pts_seconds(pts: int, time_base: str) -> Fraction`; `sample_seconds(sample: int, sample_rate: int) -> Fraction`; `sync_offset(video_time: Fraction, audio_time: Fraction) -> Fraction`. `probe(path: Path, ffprobe: str = 'ffprobe') -> MediaInfo`; `fingerprint(path: Path) -> str`; `AssetStore(database: Path).import_asset(path: Path, kind: str) -> dict`; `list_assets() -> list[dict]`.
 
-- [ ] Write tests for exact 1001/30000 timestamps, +/- offsets, invalid sample rates, realistic FFprobe parsing, silent-video classification, multichannel audio, failures, reimport, reopen, and changed sources.
-- [ ] Run `python3 -m unittest discover -s tests -v`; expect missing implementation failures.
-- [ ] Implement rational timing, bounded FFprobe subprocess, complete stream metadata, SHA-256 fingerprints and transactional SQLite import with stable path identity and fingerprint revision.
-- [ ] Run the same tests; expect all passing. Commit the foundation.
+- [x] Write tests for exact 1001/30000 timestamps, +/- offsets, invalid sample rates, realistic FFprobe parsing, silent-video classification, multichannel audio, failures, reimport, reopen, and changed sources.
+- [x] Run `python3 -m unittest discover -s tests -v`; expect missing implementation failures.
+- [x] Implement rational timing, bounded FFprobe subprocess, complete stream metadata, SHA-256 fingerprints and transactional SQLite import with stable path identity and fingerprint revision.
+- [x] Run the same tests; expect all passing. Commit the foundation.
 
 ### Task 2: Manifest validation, baseline, and evaluation
 
@@ -49,10 +49,10 @@ Implement inline in the current empty checkout on `codex/milestone-a`, with a fr
 
 **Interfaces:** `load_manifest(path: Path) -> Manifest`; `verify_assets(manifest: Manifest) -> None`; `analyze(inputs: AnalysisInput) -> list[Prediction]`; `evaluate(truth: tuple[TruthPair, ...], predictions: list[Prediction], video_ids: set[str], audio_ids: set[str]) -> dict`.
 
-- [ ] Write tests for invalid versions, duplicate IDs/pairs, nonfinite offsets, bad checksum, label isolation, +/- baseline offsets, ambiguous/silent WAV abstention, channel selection, incorrect pairs, empty predictions, and independent precision/recall/coverage/timing metrics.
-- [ ] Run tests; expect missing implementation failures.
-- [ ] Implement strict JSON manifest records, one-to-one validation, streaming PCM16 peak baseline with explicit input pairing and visual anchors, and evaluator with null denominators. Reject near-equal separated peaks. Mark every output as uncalibrated/proposed.
-- [ ] Run full suite; expect passing. Commit benchmark primitives.
+- [x] Write tests for invalid versions, duplicate IDs/pairs, nonfinite offsets, bad checksum, label isolation, +/- baseline offsets, ambiguous/silent WAV abstention, channel selection, incorrect pairs, empty predictions, and independent precision/recall/coverage/timing metrics.
+- [x] Run tests; expect missing implementation failures.
+- [x] Implement strict JSON manifest records, one-to-one validation, streaming PCM16 peak baseline with explicit input pairing and visual anchors, and evaluator with null denominators. Reject near-equal separated peaks. Mark every output as uncalibrated/proposed.
+- [x] Run full suite; expect passing. Commit benchmark primitives.
 
 ### Task 3: Runnable benchmark and reproducible fixtures
 
@@ -60,18 +60,22 @@ Implement inline in the current empty checkout on `codex/milestone-a`, with a fr
 
 **Interfaces:** `run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict`; `create_fixture(directory: Path) -> Path`; CLI `import`, `assets`, `fixture`, `benchmark`.
 
-- [ ] Write real-FFmpeg tests for deterministic synthetic silent video + stereo WAV, signed offsets, unrelated assets, import and reopen, full CLI report, checksum rejection, existing output refusal, and input hashes unchanged.
-- [ ] Run tests; expect missing implementation failures.
-- [ ] Implement FFmpeg fixture generation, monotonic stage timings, run status persistence, immutable reports, environment/tool versions and explicit no-feature-cache status. Analysis timer includes probing, indexing, baseline, and result persistence; fixture generation/checksum preflight/evaluation/report serialization are excluded and labeled.
-- [ ] Document setup, commands, manifest format, baseline limitations, and later milestones; add CI with FFmpeg and Python 3.11/3.13.
-- [ ] Run full suite and a real CLI fixture/benchmark smoke test; inspect report and unchanged input hashes. Commit.
+- [x] Write real-FFmpeg tests for deterministic synthetic silent video + stereo WAV, signed offsets, unrelated assets, import and reopen, full CLI report, checksum rejection, existing output refusal, and input hashes unchanged.
+- [x] Run tests; expect missing implementation failures.
+- [x] Implement FFmpeg fixture generation, monotonic stage timings, run status persistence, immutable reports, environment/tool versions and explicit no-feature-cache status. Analysis timer includes probing, indexing, baseline, and result persistence; fixture generation/checksum preflight/evaluation/report serialization are excluded and labeled.
+- [x] Document setup, commands, manifest format, baseline limitations, and later milestones; add CI with FFmpeg and Python 3.11/3.13.
+- [x] Run full suite and a real CLI fixture/benchmark smoke test; inspect report and unchanged input hashes. Commit.
 
 ### Completion
 
-- [ ] Fresh independent review against Milestone A and the five review focus cases; fix important findings with failing regression tests first.
-- [ ] Build/install the package in an isolated venv and verify CLI outside repository.
+- [x] Fresh independent review against Milestone A and the five review focus cases; fix important findings with failing regression tests first.
+- [x] Build/install the package in an isolated venv and verify CLI outside repository.
 - [ ] Create private GitHub repository `visualsync`, push verified commits, and confirm remote SHA. If GitHub authentication requires user interaction, complete local work and identify the exact remaining step.
 
 ## Scope coverage
 
 Milestone A deliverables are covered by Tasks 1–3. Neural models, automatic slate detection, preview generation, global candidate retrieval, exports, desktop UI, full hardware performance qualification, and model licensing are later milestones. The synthetic baseline validates the measurement plumbing only and cannot qualify B1 or the 600-second production target.
+
+## Verification record
+
+27 tests pass on Python 3.13 and verification is repeated on Python 3.11. A fresh independent review found SQLite sidecar source collisions, truncated media acceptance, and nonzero-start duration errors; all received real-media RED→GREEN regression tests. Packaging and an outside-checkout installed-wheel smoke test passed. GitHub publication is the final delivery step.

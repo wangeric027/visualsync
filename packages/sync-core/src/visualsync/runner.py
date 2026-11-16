@@ -16,7 +16,7 @@ from . import __version__
 from .baseline import analyze
 from .evaluation import evaluate
 from .manifest import load_manifest, verify_assets
-from .storage import AssetStore
+from .storage import AssetStore, database_paths, protect_sources
 
 
 @contextmanager
@@ -65,8 +65,8 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
     manifest_path, database, report = (Path(p).resolve() for p in (manifest_path, database, report))
     manifest = load_manifest(manifest_path)
     protected = {manifest_path, *(a.path for a in manifest.inputs.assets)}
-    db_paths = {database, Path(str(database)+'-journal'), Path(str(database)+'-wal'), Path(str(database)+'-shm')}
-    if db_paths & protected or report in protected or report in db_paths:
+    protect_sources(database, protected)
+    if report in protected or report in database_paths(database):
         raise ValueError('Database and report must be distinct from source media and manifest')
     if report.exists():
         raise FileExistsError(f'Report already exists: {report}')

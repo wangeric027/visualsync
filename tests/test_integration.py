@@ -12,7 +12,13 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'packages/sync-core/src'))
 from visualsync.fixtures import create_fixture
 from visualsync.runner import run_benchmark
-from visualsync.media import fingerprint, probe
+from visualsync.media import fingerprint, probe, MediaError
+from visualsync.cli import main
+from visualsync.baseline import analyze
+from visualsync.manifest import AnalysisInput, Asset, Anchor
+from fractions import Fraction
+import contextlib
+import io
 from visualsync.storage import AssetStore
 
 @unittest.skipUnless(shutil.which('ffmpeg') and shutil.which('ffprobe'), 'FFmpeg/FFprobe required')
@@ -94,3 +100,58 @@ class IntegrationTests(unittest.TestCase):
                            capture_output=True,text=True,env=env,cwd=self.root)
         self.assertEqual(bad.returncode,2)
         self.assertNotIn('Traceback',bad.stderr)
+
+    def test_truncated_wav_rejected_by_import_and_baseline(self):
+        path=self.root/'truncated.wav'
+        raw=(self.manifest.parent/'positive.wav').read_bytes()
+        path.write_bytes(raw[:44+16000*2*2])
+        with self.assertRaisesRegex(MediaError,'truncated'):
+            probe(path)
+        inputs=AnalysisInput((Asset('a','audio',path,'0'*64),), (Anchor('v','a',Fraction(1,2),1),))
+        with self.assertRaisesRegex(ValueError,'truncated'):
+            analyze(inputs)
+        with AssetStore(self.root/'truncated.sqlite3') as store:
+            with self.assertRaises(MediaError): store.import_asset(path,'audio')
+            self.assertEqual(store.list_assets(),[])
+
+    def test_nonzero_start_video_duration_and_anchor_bounds(self):
+        path=self.root/'shifted.mkv'
+        subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i','color=s=16x16:r=24:d=2',
+                        '-vf','setpts=PTS+10/TB','-c:v','ffv1',str(path)],check=True,capture_output=True)
+        info=probe(path)
+        self.assertEqual(info.duration,2)
+        self.assertEqual(Fraction(info.streams[0]['start_time']),10)
+        data=json.loads(self.manifest.read_text())
+        for asset in data['assets']:
+            asset['path']=str(self.manifest.parent/asset['path'])
+            if asset['id']=='positive-video':
+                asset.update(path=str(path),sha256=fingerprint(path))
+        valid=self.root/'shifted-valid.json'; valid.write_text(json.dumps(data))
+        result=run_benchmark(valid,self.root/'shifted-valid.sqlite3',self.root/'shifted-valid-report.json')
+        self.assertEqual(result['aggregate_video_seconds'],7)
+        self.assertEqual(result['metrics']['correct_pairs'],2)
+        data['anchors'][0]['video_time']='3'
+        manifest=self.root/'shifted.json'; manifest.write_text(json.dumps(data))
+        with self.assertRaisesRegex(ValueError,'outside video'):
+            run_benchmark(manifest,self.root/'shifted.sqlite3',self.root/'shifted-report.json')
+
+    def test_cli_protects_source_at_database_sidecar_path(self):
+        for suffix in ('-journal','-wal','-shm'):
+            db=self.root/f'sidecar{suffix}.sqlite3'
+            source=Path(str(db)+suffix)
+            source.write_bytes((self.manifest.parent/'positive.wav').read_bytes())
+            before=fingerprint(source)
+            with contextlib.redirect_stderr(io.StringIO()):
+                status=main(['import',str(source),'--kind','audio','--database',str(db)])
+            self.assertEqual(status,2)
+            self.assertTrue(source.exists())
+            self.assertEqual(fingerprint(source),before)
+            self.assertFalse(db.exists())
+
+    def test_truncated_video_container_rejected(self):
+        source=self.manifest.parent/'positive.mkv'
+        path=self.root/'truncated.mkv'; raw=source.read_bytes(); path.write_bytes(raw[:len(raw)//2])
+        with self.assertRaises(MediaError): probe(path)
+        with AssetStore(self.root/'truncated-video.sqlite3') as store:
+            with self.assertRaises(MediaError): store.import_asset(path,'video')
+            self.assertEqual(store.list_assets(),[])
