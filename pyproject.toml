@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "visualsync"
+version = "0.1.0a1"
+description = "Offline production-audio synchronization: benchmark foundation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+visualsync = "visualsync.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["packages/sync-core/src"]

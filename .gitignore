@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+build/
+dist/
+.DS_Store
+.superpowers/
+.worktrees/
+*.sqlite3
+*.sqlite3-*
+benchmarks/generated/
+benchmarks/reports/
+.env
+models/
+datasets/
