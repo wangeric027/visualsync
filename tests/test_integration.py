@@ -59,7 +59,7 @@ class IntegrationTests(unittest.TestCase):
         self.assertFalse(report['release_gate_eligible'])
         self.assertEqual(report['feature_cache'],'none')
         self.assertEqual(json.loads(report_path.read_text()),report)
-        with sqlite3.connect(db) as conn:
+        with contextlib.closing(sqlite3.connect(db)) as conn:
             self.assertEqual(conn.execute('SELECT status FROM runs').fetchone()[0],'complete')
             self.assertEqual(conn.execute('SELECT count(*) FROM assets').fetchone()[0],6)
         self.assertEqual(before,{p:fingerprint(p) for p in self.manifest.parent.iterdir()})
@@ -82,7 +82,7 @@ class IntegrationTests(unittest.TestCase):
         with patch('visualsync.runner.analyze',side_effect=ValueError('unsupported sample')):
             with self.assertRaisesRegex(ValueError,'unsupported sample'):
                 run_benchmark(self.manifest,db,self.root/'failed-report.json')
-        with sqlite3.connect(db) as conn:
+        with contextlib.closing(sqlite3.connect(db)) as conn:
             self.assertEqual(conn.execute('SELECT status,error FROM runs').fetchone(),('failed','unsupported sample'))
 
     def test_fixture_refuses_existing_directory(self):

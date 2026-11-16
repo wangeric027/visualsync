@@ -98,6 +98,16 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
     started = perf_counter()
     with AssetStore(database) as store:
         run_id = store.start_run(manifest.sha256)
+        completed_evidence = []
+        def partial_review():
+            processed={(e['video_id'],e['audio_id']) for e in completed_evidence}
+            return {'complete':False,'approval':'unavailable','source_verification':'not_complete',
+                    'predictions':[],'pair_evidence':list(completed_evidence),
+                    'pending_pairs':[asdict(p) for p in manifest.inputs.speech_pairs
+                                     if (p.video_id,p.audio_id) not in processed]}
+        def checkpoint(record):
+            completed_evidence.append(record)
+            store.save_review(run_id, partial_review())
         try:
             with _stage(stages, 'probe_and_index'):
                 imported = {a.id: store.import_asset(a.path, a.kind) for a in manifest.inputs.assets}
@@ -116,7 +126,7 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
                     predictions = analyze(manifest.inputs)
                 elif method == 'speech':
                     from .speech import analyze_speech
-                    predictions, pair_evidence = analyze_speech(manifest.inputs, models, max_offset)
+                    predictions, pair_evidence = analyze_speech(manifest.inputs, models, max_offset, on_pair=checkpoint)
                     environment['model_versions'] = {e['model_signature']:e['model_sha256'] for e in pair_evidence}
                 else:
                     from .slate import analyze_slate
@@ -131,7 +141,16 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str
                           'unmatched_audio': sorted(a.id for a in manifest.inputs.assets if a.kind == 'audio' and a.id not in proposed_a)}
                 store.finish_run(run_id, review)
         except Exception as exc:
+            if method == 'speech':
+                partial = partial_review()
+                store.save_review(run_id, partial)
             store.fail_run(run_id, str(exc))
+            if method == 'speech':
+                _write_report(report, {'schema_version':1,'status':'failed','method':method,
+                    'run_id':run_id,'name':manifest.name,'manifest_sha256':manifest.sha256,
+                    'error':str(exc),'release_gate_eligible':False,'review':partial,
+                    'analysis_seconds':perf_counter()-started,'stages_seconds':stages,
+                    'environment':environment})
             raise
     analysis_seconds = perf_counter() - started
     evaluation_started = perf_counter()

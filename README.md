@@ -2,7 +2,7 @@
 
 Offline synchronization of silent film footage with separately recorded production audio, targeting macOS on Apple Silicon.
 
-**Status: Milestone B — experimental offline SlateSync.** The headless core now detects geometric slate closures and PCM WAV transients for a supplied known pair. Real production footage has not yet been validated. Speech models, unknown-file batch retrieval, the React/Tauri UI, and approved stream-copy export are later milestones.
+**Status: Milestone C — experimental offline SpeechSync.** The headless core supports slate and pretrained visual-speech synchronization for supplied known video/WAV pairs. Representative production accuracy is unvalidated. Unknown-file batch retrieval, the React/Tauri UI, and approved stream-copy export remain later milestones.
 
 ## Quick start
 
@@ -48,6 +48,20 @@ Channels are zero-based. The default is channel 0. Optional `--roi X Y WIDTH HEI
 A unique observed closure/transient combination produces an **uncalibrated proposal**, with rational lower/upper offset bounds and an estimated midpoint. Competing clap or visual events remain **ambiguous**, with all alternatives retained; missing evidence stays **unmatched**. Every proposal requires human review. This command never exports media or establishes which WAV belongs to an unknown video.
 
 The generated slate corpus contains +250 ms / −250 ms known relationships and an intentionally ambiguous two-clap example. It validates the implementation, not real-world accuracy. The detector assumes an upright, sufficiently large, high-contrast hinged slate. Motion blur, perspective, difficult lighting, fast closure, and occlusion can make it abstain or misidentify geometry. OCR and spoken scene/take recognition are not implemented. See the [SlateSync evaluation contract](docs/evaluation/milestone-b.md) for exact bounds and limitations.
+
+## SpeechSync (Milestone C)
+
+```sh
+python -m pip install -e ".[speech]"
+visualsync models install models/speech-v1
+visualsync speech /absolute/path/take.mov /absolute/path/sound.wav \
+  --models models/speech-v1 --channel 0 --max-offset 30 \
+  --report speech-review.json
+```
+
+Model installation explicitly downloads approximately 53 MB. Analysis then runs offline on CPU, uses only picture frames plus the separate WAV, and never reads camera audio. The prototype needs one clear visible face at a time and several seconds of usable speech. It retains weak/contradictory alternatives for review; no calibration or production accuracy is claimed.
+
+Use `--cache datasets/pilot/features` for optional reusable features. Benchmark with `--method speech --models models/speech-v1` and explicit `speech_pairs` in the manifest; benchmarks always perform cold feature extraction. The search range defaults to ±30 seconds, configurable up to ±300; each input is limited to 30 minutes. See the [SpeechSync evaluation contract](docs/evaluation/milestone-c.md) for formats, exact behavior, provenance and limitations.
 
 ## Benchmark output
 

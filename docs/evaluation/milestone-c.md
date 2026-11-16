@@ -23,7 +23,7 @@ Input WAVs must be integer PCM16/24/32, up to 192 kHz; channels are zero-based. 
 
 The decoder subprocess emits BGR frames with exact native presentation timestamps, longest dimension 640 pixels. Only video is decoded. Nearest source frames are sampled on the model's 25 Hz grid; gaps over 80 ms are not filled. Metadata records original source PTS for visual feature window starts and the mapping of audio feature starts to original WAV samples.
 
-YuNet detects faces on each sampled frame. The prototype accepts exactly one sufficiently large detected face, breaks tracks on missing/ambiguous detections, displaced boxes, timestamp gaps or a large whole-frame appearance change, and never combines a five-frame model window across a track boundary. This is conservative continuity tracking, not identity recognition or a guarantee against every cut.
+YuNet detects faces on each sampled frame. The prototype accepts exactly one sufficiently large detected face, breaks tracks on missing/ambiguous detections, displaced boxes, timestamp gaps a large whole-frame appearance change, normalized landmark jumps or face-region appearance discontinuities, and never combines a five-frame model window across a track boundary. This is conservative continuity tracking, not identity recognition or a guarantee against every cut.
 
 The visual input is 224×224 BGR **whole-face/mouth context**, matching the SyncNet architecture's input convention. A tight mouth-only crop would be incompatible with these pretrained weights. YuNet replaces upstream S3FD and the boxes are not identically smoothed; this preprocessing difference must be evaluated on representative footage. A simple lower-face motion gate excludes static windows but is not a trained visible-speech classifier. Pose, occlusion, camera motion and multiple people can cause abstention or incorrect evidence.
 
@@ -60,7 +60,7 @@ visualsync benchmark datasets/pilot/manifest.json --method speech \
   --report benchmarks/reports/speech.json
 ```
 
-Baseline and SlateSync remain available. The benchmark stores alternative evidence in SQLite even when no unique prediction is accepted.
+Baseline and SlateSync remain available. The benchmark checkpoints completed pair evidence in SQLite as each pair finishes, including ambiguous/unmatched evidence. If a later pair fails, the run stays failed, a failed-pair record and pending-pair list are retained, and the requested JSON report records the partial review. Incomplete reports expose no accepted predictions, declare source verification incomplete, and are ineligible for release measurements.
 
 ## Validation boundaries
 

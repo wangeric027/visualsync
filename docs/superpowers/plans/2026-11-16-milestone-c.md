@@ -47,5 +47,6 @@ SyncNet is a directly trained paired-encoder synchronization baseline. AV-HuBERT
 **Interfaces:** speech_pairs entries video_id/audio_id/channel; visualsync speech VIDEO WAV --models DIR; benchmark --method speech --models DIR; explicit setup command for model files.
 - [x] RED integration: missing config, one-to-one manifest validation, source/report guards, persisted evidence, label isolation; actual pretrained opt-in end-to-end validation.
 - [x] Implement CLI, optional dependencies and version 0.3.0a1; retain baseline/slate compatibility.
-- [ ] Validate installed wheel, Python 3.11/3.13 suite and known-shift real-model smoke; document exact results and unfulfilled representative-footage exit gate.
-- [ ] Fresh independent whole-branch review, one TDD fix pass, publish separate PR and verify CI; do not merge main.
+- [x] Validate installed wheel, Python 3.11/3.13 suite and known-shift real-model smoke; document exact results and unfulfilled representative-footage exit gate.
+- [x] Fresh independent whole-branch review and one TDD fix pass.
+- Publication and CI outcome are tracked in the pull request and execution ledger; do not merge main.

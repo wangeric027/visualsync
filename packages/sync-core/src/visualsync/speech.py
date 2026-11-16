@@ -26,7 +26,7 @@ def validate_search(max_offset):
         raise ValueError('Search bound must be finite, greater than zero and at most 300 seconds')
 
 
-def analyze_speech(inputs: AnalysisInput, models: Path, max_offset=30, cache=None):
+def analyze_speech(inputs: AnalysisInput, models: Path, max_offset=30, cache=None, on_pair=None):
     require_speech(); validate_search(max_offset)
     if not inputs.speech_pairs: raise ValueError('SpeechSync requires explicit known speech_pairs')
     from .speech_alignment import align_speech
@@ -37,12 +37,21 @@ def analyze_speech(inputs: AnalysisInput, models: Path, max_offset=30, cache=Non
     for pair in inputs.speech_pairs:
         if type(pair.channel) is not int or pair.channel<0:
             raise ValueError('Speech channel must be a nonnegative integer')
-        v,a,extraction=extract_features(assets[pair.video_id].path,assets[pair.audio_id].path,
-                                       pair.channel,bundle,cache=cache)
-        result=align_speech(v,a,max_offset)
-        evidence.append({'video_id':pair.video_id,'audio_id':pair.audio_id,'method':'syncnet-v2-yunet-v1',
-                         **result,'extraction':extraction,'analysis_channel':pair.channel,
-                         'model_signature':bundle.signature,'model_sha256':bundle.hashes,'device':'cpu'})
+        identity={'video_id':pair.video_id,'audio_id':pair.audio_id,'method':'syncnet-v2-yunet-v1',
+                  'analysis_channel':pair.channel,'model_signature':bundle.signature,
+                  'model_sha256':bundle.hashes,'device':'cpu'}
+        try:
+            v,a,extraction=extract_features(assets[pair.video_id].path,assets[pair.audio_id].path,
+                                           pair.channel,bundle,cache=cache)
+            result=align_speech(v,a,max_offset)
+        except Exception as exc:
+            if on_pair is not None:
+                on_pair({**identity,'status':'failed','confidence':'uncalibrated',
+                         'candidates':[],'error':str(exc)})
+            raise
+        record={**identity,**result,'extraction':extraction}
+        evidence.append(record)
+        if on_pair is not None: on_pair(record)
         if result['status']=='proposed':
             predictions.append(Prediction(pair.video_id,pair.audio_id,Fraction(result['candidates'][0]['offset']),
                                           method='syncnet-v2-yunet-v1'))

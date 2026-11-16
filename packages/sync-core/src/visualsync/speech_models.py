@@ -7,7 +7,7 @@ import tempfile
 import time
 import urllib.request
 
-PREPROCESSING='syncnet-v2-yunet-bgr224-mfcc13-vad2-25hz-v1'
+PREPROCESSING='syncnet-v2-yunet-bgr224-mfcc13-vad2-25hz-v2'
 MODEL_FILES={
     'syncnet_v2.model':('https://www.robots.ox.ac.uk/~vgg/software/lipsync/data/syncnet_v2.model','961e8696f888fce4f3f3a6c3d5b3267cf5b343100b238e79b2659bff2c605442'),
     'yunet.onnx':('https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2023mar.onnx','8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4'),

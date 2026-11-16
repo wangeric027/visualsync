@@ -36,16 +36,27 @@ def _iou(a,b):
 
 class FaceTracker:
     def __init__(self):
-        self.previous=None; self.tick=None; self.group=0
+        self.previous=None; self.tick=None; self.group=0; self.appearance=None
 
-    def update(self,faces,tick):
+    def update(self,faces,tick,image=None):
         valid=[f for f in faces if np.isfinite(f).all() and f[2]>=24 and f[3]>=24]
         if len(valid)!=1:
-            self.previous=None; self.tick=None
+            self.previous=None; self.tick=None; self.appearance=None
             return None
         face=valid[0]
-        if self.previous is None or tick!=self.tick+1 or _iou(face,self.previous)<.4:
+        appearance=(cv2.resize(face_crop(image,face),(32,32)).astype(np.float32)
+                    if image is not None else None)
+        discontinuity=False
+        if self.previous is not None:
+            # Compare landmarks relative to their boxes, rather than image position.
+            current=(face[4:14].reshape(5,2)-face[:2])/face[2:4]
+            previous=(self.previous[4:14].reshape(5,2)-self.previous[:2])/self.previous[2:4]
+            discontinuity=bool(np.max(np.linalg.norm(current-previous,axis=1))>.25)
+            if appearance is not None and self.appearance is not None:
+                discontinuity |= bool(np.mean(np.abs(appearance-self.appearance))>25)
+        if self.previous is None or tick!=self.tick+1 or _iou(face,self.previous)<.4 or discontinuity:
             self.group+=1
+        self.appearance=appearance
         self.previous=face; self.tick=tick
         return self.group,face
 
@@ -84,7 +95,7 @@ def visual_features(path,bundle,encoder):
             previous_small=small
             detector.setInputSize((image.shape[1],image.shape[0]))
             _,faces=detector.detect(image)
-            track=tracker.update([] if faces is None else faces,tick)
+            track=tracker.update([] if faces is None else faces,tick,image)
             if track is None:
                 history.clear(); last_group=None; continue
             group,face=track; detected+=1

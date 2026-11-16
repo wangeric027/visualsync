@@ -79,6 +79,31 @@ class SpeechIntegrationTests(unittest.TestCase):
             self.assertEqual(saved['pair_evidence'],report['pair_evidence'])
         self.assertEqual(before,{p:fingerprint(p) for p in before})
 
+    def test_later_pair_failure_preserves_completed_evidence_and_failed_status(self):
+        raw=json.loads(self.manifest.read_text())
+        video=next(a for a in raw['assets'] if a['kind']=='video' and a['id']!=self.video['id'])
+        audio=next(a for a in raw['assets'] if a['kind']=='audio' and a['id']!=self.audio['id'])
+        raw['speech_pairs'].append({'video_id':video['id'],'audio_id':audio['id']})
+        self.manifest.write_text(json.dumps(raw))
+        bundle=SimpleNamespace(signature='test',hashes={'syncnet':'test'})
+        db=self.root/'partial.sqlite3'; output=self.root/'partial.json'
+        with patch('visualsync.speech.ModelBundle',return_value=bundle), \
+             patch('visualsync.speech.extract_features',side_effect=[self._features(),ValueError('second pair decode failed')]):
+            with self.assertRaisesRegex(ValueError,'second pair decode failed'):
+                run_benchmark(self.manifest,db,output,method='speech',models=self.root,max_offset=2)
+        with contextlib.closing(sqlite3.connect(db)) as connection:
+            status,results,error=connection.execute('SELECT status,results,error FROM runs').fetchone()
+        self.assertEqual(status,'failed'); self.assertIn('second pair',error)
+        saved=json.loads(results)
+        self.assertFalse(saved['complete'])
+        self.assertEqual(saved['pair_evidence'][0]['status'],'proposed')
+        self.assertEqual(saved['pair_evidence'][1]['status'],'failed')
+        self.assertEqual(saved['pair_evidence'][1]['video_id'],video['id'])
+        self.assertEqual(saved['predictions'],[])  # Incomplete runs cannot expose accepted predictions.
+        report=json.loads(output.read_text())
+        self.assertEqual(report['status'],'failed'); self.assertFalse(report['release_gate_eligible'])
+        self.assertEqual(report['review'],saved)
+
     def test_speech_benchmark_requires_models_and_explicit_pairs(self):
         with self.assertRaises(ValueError):
             run_benchmark(self.manifest,self.root/'missing.sqlite3',self.root/'missing.json',method='speech')
