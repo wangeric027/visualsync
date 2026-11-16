@@ -21,8 +21,11 @@ def align_events(visual: list[VisualClosure], audio: list[AudioTransient]) -> Pa
             lower = transient.time - closure.first_closed - precision
             upper = transient.time - closure.last_open + precision
             candidates.append(OffsetCandidate((lower+upper)/2, lower, upper, vi, ai))
-    unique = len(candidates) == 1 and candidates[0].upper-candidates[0].lower <= Fraction(1,5)
+    incomplete = any(not event.complete for event in audio)
+    unique = not incomplete and len(candidates) == 1 and candidates[0].upper-candidates[0].lower <= Fraction(1,5)
     warnings = ['Known pair supplied by caller; confidence and timing bounds are uncalibrated.']
+    if incomplete:
+        warnings.append('Audio has an incomplete transient at recording end; its duration is unknown.')
     if not unique:
         warnings.append('Multiple event correspondences or a wide closure bracket require manual review.')
     return PairEvidence('proposed' if unique else 'ambiguous', tuple(candidates), tuple(warnings))

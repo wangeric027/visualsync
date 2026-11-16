@@ -107,11 +107,14 @@ class ClosureTracker:
         self.previous=None
         self.previous_time=None
         self.open_count=0
+        self.motion_steps=0
+        self.motion_reference=None
         self.last_open=None
         self.pending=None
 
     def reset(self):
         self.previous=None; self.open_count=0; self.last_open=None; self.pending=None
+        self.motion_steps=0; self.motion_reference=None
 
     def update(self,pose: SlatePose | None,time: Fraction,index: int) -> list[VisualClosure]:
         if self.previous_time is not None and time<=self.previous_time:
@@ -125,15 +128,21 @@ class ClosureTracker:
             self.reset()
         result=[]
         if pose.angle>3:
+            if self.motion_reference is None:
+                self.motion_reference=pose.angle
+            elif self.motion_reference-pose.angle>=3:
+                self.motion_steps+=1
+                self.motion_reference=pose.angle
             self.open_count+=1
             self.last_open=time
             self.pending=None
-        elif self.open_count>=3 and self.last_open is not None:
+        elif self.open_count>=3 and self.motion_steps>=2 and self.last_open is not None:
             if self.pending is None:
                 self.pending=(time,index,pose)
             else:
                 first,frame,closed=self.pending
                 result=[VisualClosure(self.last_open,first,frame,closed.box,min(closed.score,pose.score))]
                 self.open_count=0; self.last_open=None; self.pending=None
+                self.motion_steps=0; self.motion_reference=None
         self.previous=pose
         return result

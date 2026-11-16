@@ -35,3 +35,12 @@ class AlignmentTests(unittest.TestCase):
     def test_resource_limit_fails_without_silent_truncation(self):
         with self.assertRaisesRegex(ValueError,'candidate limit'):
             align_events([self.visual()]*40,[self.audio(4000)]*40)
+
+    def test_incomplete_audio_never_makes_a_unique_proposal(self):
+        from dataclasses import replace
+        unfinished=replace(self.audio(15041),complete=False)
+        for audio in ([unfinished],[self.audio(4000),unfinished]):
+            result=align_events([self.visual()],audio)
+            self.assertEqual(result.status,'ambiguous')
+            self.assertEqual(len(result.candidates),len(audio))
+            self.assertTrue(any('incomplete' in warning for warning in result.warnings))

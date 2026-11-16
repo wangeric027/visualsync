@@ -9,14 +9,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]/'packages/sync-core/s
 from visualsync.slate_audio import detect_transients
 
 
-def write_pcm(path, peaks=(), width=2, channels=2, tone=False):
+def write_pcm(path, peaks=(), width=2, channels=2, tone=False, tone_start=0):
     rate=16000
     with wave.open(str(path),'wb') as out:
         out.setparams((channels,width,rate,0,'NONE','not compressed'))
         raw=bytearray()
         for i in range(rate):
             for channel in range(channels):
-                amplitude=.45*math.sin(2*math.pi*440*i/rate) if tone else 0
+                amplitude=.45*math.sin(2*math.pi*440*i/rate) if tone and i>=rate*tone_start else 0
                 for start, selected in peaks:
                     if start <= i < start+8 and channel==selected:
                         amplitude=.8*(1-(i-start)/8)
@@ -50,3 +50,14 @@ class TransientTests(unittest.TestCase):
                 with self.assertRaises(ValueError): detect_transients(p,channel)
             raw=p.read_bytes(); p.write_bytes(raw[:-100])
             with self.assertRaisesRegex(ValueError,'truncated'): detect_transients(p)
+
+    def test_unfinished_sound_is_retained_as_incomplete_evidence(self):
+        with tempfile.TemporaryDirectory() as d:
+            path=Path(d)/'cutoff.wav'
+            for peaks in ([],[(4000,0)]):
+                write_pcm(path,peaks,tone=True,tone_start=.94)
+                events=detect_transients(path,0)
+                self.assertEqual(len(events),1+len(peaks))
+                self.assertFalse(getattr(events[-1],'complete',True))
+                if peaks:
+                    self.assertTrue(events[0].complete)

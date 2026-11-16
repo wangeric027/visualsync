@@ -39,10 +39,10 @@ Use a user-supplied known pair, not automatic cross-file retrieval. PCM WAV tran
 
 **Interfaces:** `detect_transients(path: Path, channel: int = 0) -> list[AudioTransient]`; `align_events(visual: list[VisualClosure], audio: list[AudioTransient]) -> PairEvidence`. Rational offsets/brackets, uncalibrated scores, exact sample indices.
 
-- [ ] Write failing tests for signed offsets, uncertainty bounds, silence, channel selection, PCM16/24/32, sustained tones, multiple impulses, truncation, invalid channel, and no forced match.
-- [ ] Run targeted unittest files; observe missing implementation failures.
-- [ ] Implement bounded-block transient onset analysis, short-event qualification, refractory grouping, strict WAV validation and exhaustive bounded event alternatives.
-- [ ] Run full suite and commit.
+- [x] Write failing tests for signed offsets, uncertainty bounds, silence, channel selection, PCM16/24/32, sustained tones, multiple impulses, truncation, invalid channel, and no forced match.
+- [x] Run targeted unittest files; observe missing implementation failures.
+- [x] Implement bounded-block transient onset analysis, short-event qualification, refractory grouping, strict WAV validation and exhaustive bounded event alternatives.
+- [x] Run full suite and commit.
 
 ### Task 2: Native-PTS visual slate closure detection
 
@@ -50,10 +50,10 @@ Use a user-supplied known pair, not automatic cross-file retrieval. PCM WAV tran
 
 **Interfaces:** `iter_video_frames(path: Path, roi=None)` yields timestamped grayscale arrays; `observe_slate(gray) -> SlatePose | None`; `detect_closures(path: Path, roi=None) -> list[VisualClosure]`. Each closure records last observed open time, first confirmed closed time, geometry score and source-frame index.
 
-- [ ] Write failing tests using procedurally rendered hinged, striped slates and negative scenes. Test rational/nonzero/VFR timing through actual encoded media.
-- [ ] Implement source-PTS decoding with bounded frame dimensions/memory and explicit resource errors; never derive time from frame count.
-- [ ] Implement board/stripe/bar geometry and conservative temporal tracking with continuity checks and two closed-frame confirmation.
-- [ ] Run all tests; commit when positive and negative cases pass.
+- [x] Write failing tests using procedurally rendered hinged, striped slates and negative scenes. Test rational/nonzero/VFR timing through actual encoded media.
+- [x] Implement source-PTS decoding with bounded frame dimensions/memory and explicit resource errors; never derive time from frame count.
+- [x] Implement board/stripe/bar geometry and conservative temporal tracking with continuity checks and two closed-frame confirmation.
+- [x] Run all tests; commit when positive and negative cases pass.
 
 ### Task 3: CLI, benchmark and reproducible fixtures
 
@@ -61,8 +61,8 @@ Use a user-supplied known pair, not automatic cross-file retrieval. PCM WAV tran
 
 **Interfaces:** Extend `AnalysisInput` with optional `slate_pairs`, preserving existing constructors. Add `analyze_slate(inputs)` returning predictions plus pair evidence. `run_benchmark(..., method='baseline')` supports `method='slate'`; `visualsync slate VIDEO WAV`, `fixture --slate`, and `benchmark --method slate`.
 
-- [ ] Write failing integration tests for end-to-end positive/negative offsets, ambiguous impulses persisted without predictions, no manually supplied closure timestamp, unchanged hashes, and old CLI compatibility.
-- [ ] Implement mode-specific benchmark/report metadata, serialized evidence, optional extras with actionable missing-dependency errors, and synthetic slate fixture corpus.
-- [ ] Document detector assumptions, full-scan cost, no real-footage validation, optional OCR deferral, and no calibrated confidence.
-- [ ] Run full suite, package install and CLI smoke checks, fresh independent review, and fix important findings with RED→GREEN tests.
+- [x] Write failing integration tests for end-to-end positive/negative offsets, ambiguous impulses persisted without predictions, no manually supplied closure timestamp, unchanged hashes, and old CLI compatibility.
+- [x] Implement mode-specific benchmark/report metadata, serialized evidence, optional extras with actionable missing-dependency errors, and synthetic slate fixture corpus.
+- [x] Document detector assumptions, full-scan cost, no real-footage validation, optional OCR deferral, and no calibrated confidence.
+- [x] Run full suite, package install and CLI smoke checks, fresh independent review, and fix important findings with RED→GREEN tests.
 - [ ] Publish the feature branch and reviewable PR; verify CI. Do not merge into existing main without a merge request from the user.

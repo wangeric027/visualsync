@@ -39,12 +39,12 @@ def detect_transients(path: Path, channel: int = 0) -> list[AudioTransient]:
             last_end = -rate
             events = []
 
-            def finish(end):
+            def finish(end, complete=True):
                 nonlocal active, last_end
                 start, peak, floor, gate, last_loud = active
                 duration = (last_loud-start+1)/rate
-                if duration <= .08 and start-last_end >= rate*.05:
-                    events.append(AudioTransient(start,last_loud+1,rate,channel,peak,peak/max(floor,.001)))
+                if duration <= .08 and (start-last_end >= rate*.05 or not complete):
+                    events.append(AudioTransient(start,last_loud+1,rate,channel,peak,peak/max(floor,.001),complete))
                     if len(events) > 512:
                         raise ValueError('Audio transient limit exceeded; narrow the recording')
                 last_end = end
@@ -79,7 +79,7 @@ def detect_transients(path: Path, channel: int = 0) -> list[AudioTransient]:
             if position != source.getnframes():
                 raise ValueError('Invalid or truncated PCM WAV payload')
             if active is not None:
-                finish(position)
+                finish(position, complete=False)
             return events
     except (wave.Error, EOFError) as exc:
         raise ValueError('SlateSync requires a valid integer PCM16/24/32 WAV') from exc

@@ -34,7 +34,7 @@ class VisionTests(unittest.TestCase):
         self.assertEqual(result[0].frame_index,4)
 
     def test_static_closed_open_only_disappearance_and_abrupt_cut_abstain(self):
-        sequences=((0,0,0,0),(32,24,16,8),(32,24,None,0,0),(32,32,0,0))
+        sequences=((0,0,0,0),(32,24,16,8),(32,24,None,0,0),(32,32,0,0),(16,16,16,0,0))
         for sequence in sequences:
             tracker=ClosureTracker(); results=[]
             for i,angle in enumerate(sequence):

@@ -11,6 +11,7 @@ class AudioTransient:
     channel: int
     peak: float
     noise_ratio: float
+    complete: bool = True
 
     @property
     def time(self) -> Fraction:
