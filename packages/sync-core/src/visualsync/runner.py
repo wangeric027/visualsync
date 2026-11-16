@@ -60,10 +60,14 @@ def _write_report(path, report):
             temporary.unlink(missing_ok=True)
 
 
-def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
+def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str = 'baseline') -> dict:
+    if method not in ('baseline','slate'):
+        raise ValueError('Unknown analysis method')
     preflight_started = perf_counter()
     manifest_path, database, report = (Path(p).resolve() for p in (manifest_path, database, report))
     manifest = load_manifest(manifest_path)
+    if method == 'slate' and not manifest.inputs.slate_pairs:
+        raise ValueError('SlateSync requires explicit known slate_pairs')
     protected = {manifest_path, *(a.path for a in manifest.inputs.assets)}
     protect_sources(database, protected)
     if report in protected or report in database_paths(database):
@@ -72,6 +76,9 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
         raise FileExistsError(f'Report already exists: {report}')
     verify_assets(manifest)
     environment = _environment()
+    if method == 'slate':
+        from .slate import require_slate
+        environment['slate_dependencies'] = require_slate()
     database.parent.mkdir(parents=True, exist_ok=True)
     report.parent.mkdir(parents=True, exist_ok=True)
     preflight_seconds = perf_counter() - preflight_started
@@ -85,18 +92,23 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
                 for asset in manifest.inputs.assets:
                     if imported[asset.id]['sha256'] != asset.sha256:
                         raise ValueError(f'Source changed after preflight: {asset.id}')
-                for anchor in manifest.inputs.anchors:
+                for anchor in (manifest.inputs.anchors if method == 'baseline' else ()):
                     duration = Fraction(imported[anchor.video_id]['metadata']['duration'])
                     if anchor.video_time >= duration:
                         raise ValueError(f'Visual anchor outside video duration: {anchor.video_id}')
-            with _stage(stages, 'baseline'):
-                predictions = analyze(manifest.inputs)
+            pair_evidence = []
+            with _stage(stages, 'baseline' if method == 'baseline' else 'slate_sync'):
+                if method == 'baseline':
+                    predictions = analyze(manifest.inputs)
+                else:
+                    from .slate import analyze_slate
+                    predictions, pair_evidence = analyze_slate(manifest.inputs)
             with _stage(stages, 'source_verification'):
                 verify_assets(manifest)
             with _stage(stages, 'persist_review_results'):
                 serialized = [{**asdict(p), 'offset': str(p.offset)} for p in predictions]
                 proposed_v, proposed_a = {p.video_id for p in predictions}, {p.audio_id for p in predictions}
-                review = {'predictions': serialized,
+                review = {'predictions': serialized, 'pair_evidence': pair_evidence,
                           'unmatched_videos': sorted(a.id for a in manifest.inputs.assets if a.kind == 'video' and a.id not in proposed_v),
                           'unmatched_audio': sorted(a.id for a in manifest.inputs.assets if a.kind == 'audio' and a.id not in proposed_a)}
                 store.finish_run(run_id, review)
@@ -111,26 +123,26 @@ def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
     duration = sum((Fraction(imported[v]['metadata']['duration']) for v in videos), Fraction(0))
     rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
     result = {
-        'schema_version': 1, 'run_id': run_id, 'name': manifest.name,
+        'schema_version': 1, 'run_id': run_id, 'name': manifest.name, 'method': method,
         'created_at': datetime.now(timezone.utc).isoformat(), 'manifest_sha256': manifest.sha256,
         'environment': environment, 'feature_cache': 'none',
         'os_page_cache': 'uncontrolled; checksum preflight reads all sources',
         'release_gate_eligible': False,
-        'limitations': ['Known-pair baseline uses supplied visual anchors, not slate or speech detection.',
+        'limitations': [('Known-pair baseline uses supplied visual anchors, not slate or speech detection.' if method == 'baseline' else 'Experimental known-pair geometric SlateSync; real-footage accuracy and timing uncertainty unvalidated.'),
                         'Confidence is uncalibrated; every result requires human review.',
                         'Synthetic results cannot qualify B1, matching recall, or the 600-second release target.'],
         'analysis_seconds': analysis_seconds, 'stages_seconds': stages,
         'stage_percentages': {k: 100*v/analysis_seconds for k,v in stages.items()},
         'preflight_seconds': preflight_seconds,
         'evaluation_seconds': perf_counter() - evaluation_started,
-        'timing_contract': {'included': ['database setup', 'media probing and hashing', 'baseline analysis',
+        'timing_contract': {'included': ['database setup', 'media probing and hashing', 'evidence analysis',
                                          'source verification', 'review result persistence'],
                             'excluded': ['fixture generation', 'manifest/checksum preflight',
                                          'environment inventory', 'accuracy evaluation', 'JSON report serialization']},
         'aggregate_video_seconds': float(duration), 'throughput_realtime': float(duration)/analysis_seconds,
         'process_lifetime_peak_rss_bytes': rss if platform.system() == 'Darwin' else rss*1024,
         'memory_scope': 'Python process lifetime high-water RSS; excludes child processes and unified-memory pressure',
-        'metrics': metrics, 'predictions': serialized,
+        'metrics': metrics, 'predictions': serialized, 'pair_evidence': pair_evidence,
         'assets': [{'id': a.id, 'sha256': a.sha256, 'project_asset_id': imported[a.id]['id']}
                    for a in manifest.inputs.assets],
     }
