@@ -65,4 +65,4 @@ Use a user-supplied known pair, not automatic cross-file retrieval. PCM WAV tran
 - [x] Implement mode-specific benchmark/report metadata, serialized evidence, optional extras with actionable missing-dependency errors, and synthetic slate fixture corpus.
 - [x] Document detector assumptions, full-scan cost, no real-footage validation, optional OCR deferral, and no calibrated confidence.
 - [x] Run full suite, package install and CLI smoke checks, fresh independent review, and fix important findings with RED→GREEN tests.
-- [ ] Publish the feature branch and reviewable PR; verify CI. Do not merge into existing main without a merge request from the user.
+- [x] Publish the feature branch and reviewable PR; verify CI. Do not merge into existing main without a merge request from the user.

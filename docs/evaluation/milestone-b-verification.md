@@ -1,5 +1,7 @@
 # Milestone B verification — November 16, 2026
 
+Review: https://github.com/wangeric027/visualsync/pull/1. Implementation commit `1d97e6c79d99bcc2e7b5965138ede6e5e173a34d` passed both push and pull-request CI on Ubuntu with Python 3.11 and 3.13: https://github.com/wangeric027/visualsync/actions/runs/43821692741.
+
 - 51 tests passed on Python 3.11 and 3.13 on Apple Silicon macOS.
 - Generated slate video is analyzed without supplying a closure timestamp. Known positive/negative offsets are recovered within one frame, and two-clap ambiguity is retained without a forced prediction.
 - Native-PTS tests include nonzero stream starts and variable frame spacing. Geometry tests include mirrored, shifted, scaled and softened boards, and static/unstriped/missing/cut negatives.
