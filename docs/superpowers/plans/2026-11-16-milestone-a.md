@@ -70,7 +70,7 @@ Implement inline in the current empty checkout on `codex/milestone-a`, with a fr
 
 - [x] Fresh independent review against Milestone A and the five review focus cases; fix important findings with failing regression tests first.
 - [x] Build/install the package in an isolated venv and verify CLI outside repository.
-- [ ] Create private GitHub repository `visualsync`, push verified commits, and confirm remote SHA. If GitHub authentication requires user interaction, complete local work and identify the exact remaining step.
+- [x] Create private GitHub repository `visualsync`, push verified commits, and confirm remote SHA. If GitHub authentication requires user interaction, complete local work and identify the exact remaining step.
 
 ## Scope coverage
 
@@ -78,4 +78,4 @@ Milestone A deliverables are covered by Tasks 1–3. Neural models, automatic sl
 
 ## Verification record
 
-27 tests pass on Python 3.13 and verification is repeated on Python 3.11. A fresh independent review found SQLite sidecar source collisions, truncated media acceptance, and nonzero-start duration errors; all received real-media RED→GREEN regression tests. Packaging and an outside-checkout installed-wheel smoke test passed. GitHub publication is the final delivery step.
+27 tests pass on Python 3.13 and verification is repeated on Python 3.11. A fresh independent review found SQLite sidecar source collisions, truncated media acceptance, and nonzero-start duration errors; all received real-media RED→GREEN regression tests. Packaging and an outside-checkout installed-wheel smoke test passed. Published to the private `wangeric027/visualsync` repository on `main`; remote commit verified during delivery.
