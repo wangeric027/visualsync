@@ -91,6 +91,12 @@ class AssetStore:
                                     (run_id, 'running', manifest_sha256))
         return run_id
 
+    def save_review(self, run_id: str, results: dict) -> None:
+        """Checkpoint incomplete evidence without marking a run complete."""
+        with self.connection:
+            self.connection.execute('UPDATE runs SET results=? WHERE id=?',
+                                    (json.dumps(results, allow_nan=False), run_id))
+
     def finish_run(self, run_id: str, results: dict) -> None:
         with self.connection:
             self.connection.execute('UPDATE runs SET status=?, results=? WHERE id=?',
