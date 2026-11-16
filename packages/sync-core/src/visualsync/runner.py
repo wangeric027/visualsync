@@ -1,0 +1,138 @@
+"""Headless analysis timing envelope and durable, immutable benchmark reports."""
+from contextlib import contextmanager
+from dataclasses import asdict
+from fractions import Fraction
+import json
+import os
+from pathlib import Path
+import platform
+import resource
+import subprocess
+import tempfile
+from time import perf_counter
+from datetime import datetime, timezone
+
+from . import __version__
+from .baseline import analyze
+from .evaluation import evaluate
+from .manifest import load_manifest, verify_assets
+from .storage import AssetStore
+
+
+@contextmanager
+def _stage(stages, name):
+    started = perf_counter()
+    try:
+        yield
+    finally:
+        stages[name] = perf_counter() - started
+
+
+def _environment():
+    result = {'python': platform.python_version(), 'os': platform.platform(),
+              'architecture': platform.machine(), 'visualsync': __version__,
+              'power_state': 'not recorded', 'storage_device': 'not recorded',
+              'system_memory_pressure': 'not recorded', 'model_versions': {}}
+    for tool in ('ffmpeg', 'ffprobe'):
+        result[tool] = subprocess.run([tool, '-version'], check=True, capture_output=True,
+                                     text=True, timeout=10).stdout.splitlines()[0]
+    if platform.system() == 'Darwin':
+        for key in ('hw.model', 'hw.memsize', 'machdep.cpu.brand_string'):
+            value = subprocess.run(['sysctl', '-n', key], capture_output=True, text=True, timeout=10)
+            result[key] = value.stdout.strip() if value.returncode == 0 else 'unknown'
+    return result
+
+
+def _write_report(path, report):
+    # Link a completely written file into place atomically, refusing overwrite.
+    temporary = None
+    try:
+        with tempfile.NamedTemporaryFile(mode='w', encoding='utf-8', dir=path.parent,
+                                         prefix='.visualsync-report-', delete=False) as out:
+            temporary = Path(out.name)
+            json.dump(report, out, indent=2, allow_nan=False)
+            out.write('\n')
+            out.flush()
+            os.fsync(out.fileno())
+        os.link(temporary, path)
+    finally:
+        if temporary is not None:
+            temporary.unlink(missing_ok=True)
+
+
+def run_benchmark(manifest_path: Path, database: Path, report: Path) -> dict:
+    preflight_started = perf_counter()
+    manifest_path, database, report = (Path(p).resolve() for p in (manifest_path, database, report))
+    manifest = load_manifest(manifest_path)
+    protected = {manifest_path, *(a.path for a in manifest.inputs.assets)}
+    db_paths = {database, Path(str(database)+'-journal'), Path(str(database)+'-wal'), Path(str(database)+'-shm')}
+    if db_paths & protected or report in protected or report in db_paths:
+        raise ValueError('Database and report must be distinct from source media and manifest')
+    if report.exists():
+        raise FileExistsError(f'Report already exists: {report}')
+    verify_assets(manifest)
+    environment = _environment()
+    database.parent.mkdir(parents=True, exist_ok=True)
+    report.parent.mkdir(parents=True, exist_ok=True)
+    preflight_seconds = perf_counter() - preflight_started
+    stages = {}
+    started = perf_counter()
+    with AssetStore(database) as store:
+        run_id = store.start_run(manifest.sha256)
+        try:
+            with _stage(stages, 'probe_and_index'):
+                imported = {a.id: store.import_asset(a.path, a.kind) for a in manifest.inputs.assets}
+                for asset in manifest.inputs.assets:
+                    if imported[asset.id]['sha256'] != asset.sha256:
+                        raise ValueError(f'Source changed after preflight: {asset.id}')
+                for anchor in manifest.inputs.anchors:
+                    duration = Fraction(imported[anchor.video_id]['metadata']['duration'])
+                    if anchor.video_time >= duration:
+                        raise ValueError(f'Visual anchor outside video duration: {anchor.video_id}')
+            with _stage(stages, 'baseline'):
+                predictions = analyze(manifest.inputs)
+            with _stage(stages, 'source_verification'):
+                verify_assets(manifest)
+            with _stage(stages, 'persist_review_results'):
+                serialized = [{**asdict(p), 'offset': str(p.offset)} for p in predictions]
+                proposed_v, proposed_a = {p.video_id for p in predictions}, {p.audio_id for p in predictions}
+                review = {'predictions': serialized,
+                          'unmatched_videos': sorted(a.id for a in manifest.inputs.assets if a.kind == 'video' and a.id not in proposed_v),
+                          'unmatched_audio': sorted(a.id for a in manifest.inputs.assets if a.kind == 'audio' and a.id not in proposed_a)}
+                store.finish_run(run_id, review)
+        except Exception as exc:
+            store.fail_run(run_id, str(exc))
+            raise
+    analysis_seconds = perf_counter() - started
+    evaluation_started = perf_counter()
+    videos = {a.id for a in manifest.inputs.assets if a.kind == 'video'}
+    audios = {a.id for a in manifest.inputs.assets if a.kind == 'audio'}
+    metrics = evaluate(manifest.truth, predictions, videos, audios)
+    duration = sum((Fraction(imported[v]['metadata']['duration']) for v in videos), Fraction(0))
+    rss = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+    result = {
+        'schema_version': 1, 'run_id': run_id, 'name': manifest.name,
+        'created_at': datetime.now(timezone.utc).isoformat(), 'manifest_sha256': manifest.sha256,
+        'environment': environment, 'feature_cache': 'none',
+        'os_page_cache': 'uncontrolled; checksum preflight reads all sources',
+        'release_gate_eligible': False,
+        'limitations': ['Known-pair baseline uses supplied visual anchors, not slate or speech detection.',
+                        'Confidence is uncalibrated; every result requires human review.',
+                        'Synthetic results cannot qualify B1, matching recall, or the 600-second release target.'],
+        'analysis_seconds': analysis_seconds, 'stages_seconds': stages,
+        'stage_percentages': {k: 100*v/analysis_seconds for k,v in stages.items()},
+        'preflight_seconds': preflight_seconds,
+        'evaluation_seconds': perf_counter() - evaluation_started,
+        'timing_contract': {'included': ['database setup', 'media probing and hashing', 'baseline analysis',
+                                         'source verification', 'review result persistence'],
+                            'excluded': ['fixture generation', 'manifest/checksum preflight',
+                                         'environment inventory', 'accuracy evaluation', 'JSON report serialization']},
+        'aggregate_video_seconds': float(duration), 'throughput_realtime': float(duration)/analysis_seconds,
+        'process_lifetime_peak_rss_bytes': rss if platform.system() == 'Darwin' else rss*1024,
+        'memory_scope': 'Python process lifetime high-water RSS; excludes child processes and unified-memory pressure',
+        'metrics': metrics, 'predictions': serialized,
+        'assets': [{'id': a.id, 'sha256': a.sha256, 'project_asset_id': imported[a.id]['id']}
+                   for a in manifest.inputs.assets],
+    }
+    _write_report(report, result)
+    return result
