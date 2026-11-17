@@ -152,6 +152,18 @@ class BatchIntegrationTests(unittest.TestCase):
                          '--video',self.v[0],'--audio',self.a[0],'--status','approved'])
         self.assertEqual(status,0); self.assertEqual(json.loads(out.getvalue())['status'],'approved')
 
+    def test_assets_cli_returns_success_for_empty_and_populated_inventory(self):
+        database=self.root/'inventory.sqlite3'
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            status=main(['assets','--database',str(database)])
+        self.assertEqual(status,0); self.assertEqual(json.loads(out.getvalue()),[])
+        with AssetStore(database) as store:
+            imported=store.import_asset(self.assets[0].path,'video')
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            status=main(['assets','--database',str(database)])
+        self.assertEqual(status,0)
+        self.assertEqual([a['id'] for a in json.loads(out.getvalue())],[imported['id']])
+
     def test_core_only_python_reports_missing_batch_extra_without_traceback(self):
         import os,subprocess
         videos=self.root/'v'; audio=self.root/'a'; videos.mkdir(); audio.mkdir()

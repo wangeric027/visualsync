@@ -117,7 +117,7 @@ def main(argv=None) -> int:
             with AssetStore(args.database) as store:
                 result = store.import_asset(args.path, args.kind) if args.command == 'import' else store.list_assets()
         print(json.dumps(result, indent=2, allow_nan=False))
-        return 2 if result.get("status") in ("partial","failed") else 0
+        return 2 if isinstance(result,dict) and result.get("status") in ("partial","failed") else 0
     except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f'visualsync: {exc}', file=sys.stderr)
         return 2

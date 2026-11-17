@@ -27,21 +27,22 @@
 ### Task 1: Retrieval, aggregation and assignment
 Files: batch_matching.py; tests/test_batch_matching.py.
 Interfaces: coarse_score(visual,audio,max_offset), shortlist(rows,top_k), combine_evidence(speech,slate), resolve_matches(video_ids,audio_ids,evidence,locked=(),rejected=()).
-- [ ] RED: shuffled positive/negative offsets, gaps/weak features, retained retrieval ties, resource errors; globally optimal one-to-one assignment, dummy unmatched nodes, repeated ties, weak edges, slate conflict, locks/rejections.
-- [ ] Implement pooled coarse scoring and deterministic shortlists, corroboration, maximum-weight assignment with edge-removal stability margin ≥0.5; no proposal from temporally ambiguous evidence.
-- [ ] GREEN full suite; commit.
+- [x] RED: shuffled positive/negative offsets, gaps/weak features, retained retrieval ties, resource errors; globally optimal one-to-one assignment, dummy unmatched nodes, repeated ties, weak edges, slate conflict, locks/rejections.
+- [x] Implement pooled coarse scoring and deterministic shortlists, corroboration, maximum-weight assignment with edge-removal stability margin ≥0.5; no proposal from temporally ambiguous evidence.
+- [x] GREEN full suite; commit.
 
 ### Task 2: Collection analysis and persistence
 Files: batch.py, batch_runner.py; storage.py; tests/test_batch_integration.py.
 Interfaces: analyze_batch(inputs,models,channel,max_offset,top_k,cache,with_slate,on_progress) -> review; run_batch(inputs,database,report,models,...); store.decide(run_id,video_id,audio_id,status,offset=None).
-- [ ] RED: extract each file once, ignore supplied known pairs, invalid/missing assets, source mutation, partial progress, durable JSON/SQLite, stale and contradictory approval handling.
-- [ ] Implement temporary feature storage with explicit optional persistent cache, per-stage progress, bounded candidate refinement and partial results; transactional content-bound decisions and safe reanalysis.
-- [ ] GREEN full suite; commit.
+- [x] RED: extract each file once, ignore supplied known pairs, invalid/missing assets, source mutation, partial progress, durable JSON/SQLite, stale and contradictory approval handling.
+- [x] Implement temporary feature storage with explicit optional persistent cache, per-stage progress, bounded candidate refinement and partial results; transactional content-bound decisions and safe reanalysis.
+- [x] GREEN full suite; commit.
 
 ### Task 3: CLI, benchmark and verification
 Files: cli.py, runner.py, pyproject.toml, README, docs/evaluation/milestone-d*.md; tests/test_batch_pretrained.py.
 Interfaces: match --videos DIR --audio DIR --models DIR --database DB --report NEW.json [--channel 0 --top-k 5 --max-offset 30 --cache DIR --with-slate]; decide --database DB --run-id ID --video ID --audio ID --status approved|rejected [--offset rational]; benchmark --method batch, no known pairs required.
-- [ ] RED CLI folder discovery, no same-name assumption, output guards, benchmark truth isolation and cold behavior.
-- [ ] Implement CLI/version 0.4.0a1 and usage/limits docs.
-- [ ] Default suite on Python 3.11/3.13; opt-in genuine-model unordered collection with valid/reversed/silent/duplicate inputs; installed wheel checks.
-- [ ] Independent read-only review, one TDD fix pass; publish separate PR based on C and verify CI. No main merge.
+- [x] RED CLI folder discovery, no same-name assumption, output guards, benchmark truth isolation and cold behavior.
+- [x] Implement CLI/version 0.4.0a1 and usage/limits docs.
+- [x] Default suite on Python 3.11/3.13; opt-in genuine-model unordered collection with valid/reversed/silent/duplicate inputs; installed wheel checks.
+- [x] Independent read-only review and one TDD fix pass.
+- Publication and CI outcome are tracked in the pull request and execution ledger. No main merge.
