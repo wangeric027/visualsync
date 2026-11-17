@@ -36,6 +36,12 @@ class AssetStore:
                 sha256 TEXT NOT NULL, revision INTEGER NOT NULL,
                 metadata TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS match_decisions (
+                video_path TEXT NOT NULL, audio_path TEXT NOT NULL,
+                video_sha256 TEXT NOT NULL, audio_sha256 TEXT NOT NULL,
+                status TEXT NOT NULL, offset TEXT NOT NULL, run_id TEXT NOT NULL,
+                PRIMARY KEY(video_path,audio_path)
+            );
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, status TEXT NOT NULL,
                 manifest_sha256 TEXT NOT NULL, results TEXT, error TEXT
@@ -105,3 +111,35 @@ class AssetStore:
     def fail_run(self, run_id: str, error: str) -> None:
         with self.connection:
             self.connection.execute('UPDATE runs SET status=?, error=? WHERE id=?', ('failed', error, run_id))
+
+    def list_decisions(self):
+        return [dict(row) for row in self.connection.execute('SELECT * FROM match_decisions ORDER BY video_path,audio_path')]
+
+    def decide(self, run_id, video_id, audio_id, status, offset=None):
+        from fractions import Fraction
+        if status not in ('approved','rejected'): raise ValueError('Decision must be approved or rejected')
+        run=self.connection.execute('SELECT status,results FROM runs WHERE id=?',(run_id,)).fetchone()
+        if run is None or run['status']!='complete': raise ValueError('Only complete runs can receive decisions')
+        result=json.loads(run['results']); assets={a['id']:a for a in result.get('assets',[])}
+        v,a=assets.get(video_id),assets.get(audio_id)
+        if v is None or a is None or v['kind']!='video' or a['kind']!='audio': raise ValueError('Unknown decision asset')
+        eligible=result.get('predictions',[]) if status=='approved' else result.get('pair_evidence',[])
+        pair=next((p for p in eligible if p['video_id']==video_id and p['audio_id']==audio_id),None)
+        if pair is None: raise ValueError('Decision must reference a proposed match or reviewed candidate')
+        if status=='approved' and (fingerprint(Path(v['path']))!=v['sha256'] or fingerprint(Path(a['path']))!=a['sha256']):
+            raise ValueError('Source changed since this proposal')
+        try: value=str(Fraction(str(offset if offset is not None else pair.get('offset','0'))))
+        except (ValueError,ZeroDivisionError) as exc: raise ValueError('Invalid decision offset') from exc
+        # Reserve write lock before checking conflicts, including concurrent callers.
+        self.connection.execute('BEGIN IMMEDIATE')
+        try:
+            if status=='approved':
+                conflict=self.connection.execute("SELECT 1 FROM match_decisions WHERE status='approved' AND (video_path=? OR audio_path=?) AND NOT (video_path=? AND audio_path=?)",
+                    (v['path'],a['path'],v['path'],a['path'])).fetchone()
+                if conflict: raise ValueError('Conflicting approval; explicitly reject the previous decision first')
+            self.connection.execute('INSERT INTO match_decisions VALUES (?,?,?,?,?,?,?) ON CONFLICT(video_path,audio_path) DO UPDATE SET video_sha256=excluded.video_sha256,audio_sha256=excluded.audio_sha256,status=excluded.status,offset=excluded.offset,run_id=excluded.run_id',
+                (v['path'],a['path'],v['sha256'],a['sha256'],status,value,run_id))
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback(); raise
+        return {'video_id':video_id,'audio_id':audio_id,'status':status,'offset':value,'run_id':run_id}

@@ -2,7 +2,7 @@
 
 Offline synchronization of silent film footage with separately recorded production audio, targeting macOS on Apple Silicon.
 
-**Status: Milestone C — experimental offline SpeechSync.** The headless core supports slate and pretrained visual-speech synchronization for supplied known video/WAV pairs. Representative production accuracy is unvalidated. Unknown-file batch retrieval, the React/Tauri UI, and approved stream-copy export remain later milestones.
+**Status: Milestone D — experimental offline batch matching.** The headless core can propose one-to-one matches for unordered silent video/external WAV collections, retaining ambiguous and unmatched outcomes. Representative production accuracy remains unvalidated. Desktop UI and export remain later milestones.
 
 ## Quick start
 
@@ -62,6 +62,20 @@ visualsync speech /absolute/path/take.mov /absolute/path/sound.wav \
 Model installation explicitly downloads approximately 53 MB. Analysis then runs offline on CPU, uses only picture frames plus the separate WAV, and never reads camera audio. The prototype needs one clear visible face at a time and several seconds of usable speech. It retains weak/contradictory alternatives for review; no calibration or production accuracy is claimed.
 
 Use `--cache datasets/pilot/features` for optional reusable features. Benchmark with `--method speech --models models/speech-v1` and explicit `speech_pairs` in the manifest; benchmarks always perform cold feature extraction. The search range defaults to ±30 seconds, configurable up to ±300; each input is limited to 30 minutes. See the [SpeechSync evaluation contract](docs/evaluation/milestone-c.md) for formats, exact behavior, provenance and limitations.
+
+## Unordered folder matching (Milestone D)
+
+No pair mapping or matching filenames is required:
+
+```sh
+visualsync match --videos datasets/pilot/video --audio datasets/pilot/audio \
+  --models models/speech-v1 --database datasets/pilot/project.sqlite3 \
+  --report datasets/pilot/matches-001.json
+```
+
+Use the speech dependencies/model setup above. Optional `--cache datasets/pilot/features` reuses neural features; `--with-slate` adds timing corroboration. Repeated takes, weak evidence and missing counterparts remain unmatched. Unreadable sources produce a partial report and suppress new proposals. The JSON identifies each asset, alternatives and rejection reasons.
+
+Review a proposal, then record an explicit `visualsync decide --database ... --run-id ... --video ... --audio ... --status approved` or `rejected` decision. Approvals bind source content and persist across runs; no media is exported. See [batch usage, limits and benchmarking](docs/evaluation/milestone-d.md).
 
 ## Benchmark output
 

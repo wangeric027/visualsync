@@ -60,7 +60,13 @@ def _write_report(path, report):
             temporary.unlink(missing_ok=True)
 
 
-def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str = 'baseline', models: Path | None = None, max_offset=30) -> dict:
+def run_benchmark(manifest_path: Path, database: Path, report: Path, method: str = 'baseline', models: Path | None = None, max_offset=30, top_k=5, channel=0, with_slate=False) -> dict:
+    if method == 'batch':
+        from .batch_runner import run_batch
+        manifest=load_manifest(manifest_path)
+        return run_batch(manifest.inputs,database,report,models,channel,max_offset,top_k,
+                         with_slate=with_slate,benchmark=True,manifest_path=manifest_path,
+                         manifest_sha256=manifest.sha256,truth=manifest.truth)
     if method not in ('baseline','slate','speech'):
         raise ValueError('Unknown analysis method')
     preflight_started = perf_counter()

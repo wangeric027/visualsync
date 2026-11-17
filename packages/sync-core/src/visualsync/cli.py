@@ -27,9 +27,12 @@ def main(argv=None) -> int:
     benchmark.add_argument('manifest', type=Path)
     benchmark.add_argument('--database', type=Path, required=True)
     benchmark.add_argument('--report', type=Path, required=True)
-    benchmark.add_argument('--method', choices=['baseline','slate','speech'], default='baseline')
+    benchmark.add_argument('--method', choices=['baseline','slate','speech','batch'], default='baseline')
     benchmark.add_argument('--models', type=Path)
     benchmark.add_argument('--max-offset', type=float, default=30)
+    benchmark.add_argument('--top-k', type=int, default=5)
+    benchmark.add_argument('--channel', type=int, default=0)
+    benchmark.add_argument('--with-slate', action='store_true')
     slate = commands.add_parser('slate', help='Analyze a known video/WAV pair with visual slate detection')
     slate.add_argument('video', type=Path)
     slate.add_argument('audio', type=Path)
@@ -47,9 +50,36 @@ def main(argv=None) -> int:
     models = commands.add_parser('models', help='Explicit model setup (network access only during install)')
     models.add_argument('action', choices=['install','verify'])
     models.add_argument('directory', type=Path)
+    match = commands.add_parser('match', help='Match unordered video/WAV folders, with unmatched outcomes')
+    match.add_argument('--videos', type=Path, required=True)
+    match.add_argument('--audio', type=Path, required=True)
+    match.add_argument('--models', type=Path, required=True)
+    match.add_argument('--database', type=Path, required=True)
+    match.add_argument('--report', type=Path, required=True)
+    match.add_argument('--channel', type=int, default=0)
+    match.add_argument('--max-offset', type=float, default=30)
+    match.add_argument('--top-k', type=int, default=5)
+    match.add_argument('--cache', type=Path)
+    match.add_argument('--with-slate', action='store_true')
+    decide = commands.add_parser('decide', help='Explicitly approve or reject a saved batch candidate; no export')
+    decide.add_argument('--database', type=Path, required=True)
+    decide.add_argument('--run-id', required=True)
+    decide.add_argument('--video', required=True, help='Video asset ID from the report')
+    decide.add_argument('--audio', required=True, help='Audio asset ID from the report')
+    decide.add_argument('--status', choices=['approved','rejected'], required=True)
+    decide.add_argument('--offset', help='Optional manually reviewed source offset in seconds or rational form')
     args = parser.parse_args(argv)
     try:
-        if args.command == 'models':
+        if args.command == 'match':
+            from .batch_runner import discover_assets, run_batch
+            inputs,ignored=discover_assets(args.videos,args.audio)
+            result=run_batch(inputs,args.database,args.report,args.models,args.channel,args.max_offset,
+                             args.top_k,args.cache,args.with_slate,ignored_files=ignored)
+        elif args.command == 'decide':
+            if not args.database.is_file(): raise ValueError('Project database does not exist')
+            with AssetStore(args.database) as store:
+                result=store.decide(args.run_id,args.video,args.audio,args.status,args.offset)
+        elif args.command == 'models':
             from .speech_models import install_models, ModelBundle
             if args.action == 'install': result=install_models(args.directory)
             else:
@@ -64,7 +94,7 @@ def main(argv=None) -> int:
             else:
                 result = {'manifest': str(create_fixture(args.directory))}
         elif args.command == 'benchmark':
-            result = run_benchmark(args.manifest, args.database, args.report, args.method, args.models, args.max_offset)
+            result = run_benchmark(args.manifest, args.database, args.report, args.method, args.models, args.max_offset, args.top_k, args.channel, args.with_slate)
         elif args.command in ('slate','speech'):
             if args.report is not None:
                 target=args.report.resolve()
@@ -87,7 +117,7 @@ def main(argv=None) -> int:
             with AssetStore(args.database) as store:
                 result = store.import_asset(args.path, args.kind) if args.command == 'import' else store.list_assets()
         print(json.dumps(result, indent=2, allow_nan=False))
-        return 0
+        return 2 if result.get("status") in ("partial","failed") else 0
     except (OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as exc:
         print(f'visualsync: {exc}', file=sys.stderr)
         return 2
