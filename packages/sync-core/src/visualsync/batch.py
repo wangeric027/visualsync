@@ -43,7 +43,7 @@ def _decisions(inputs,available,decisions):
             if valid: locked.append({'video_id':v.id,'audio_id':a.id,'offset':d['offset']})
             else: warnings.append({'video_path':d['video_path'],'audio_path':d['audio_path'],
                                    'reason':'Approved source changed, unavailable or outside this collection; explicit review required'})
-        elif valid:
+        elif valid and d['status']=='rejected':
             rejected.add((v.id,a.id))
     return locked,rejected,warnings
 
