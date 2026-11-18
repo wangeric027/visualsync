@@ -2,7 +2,7 @@
 
 Offline synchronization of silent film footage with separately recorded production audio, targeting macOS on Apple Silicon.
 
-**Status: Milestone D — experimental offline batch matching.** The headless core can propose one-to-one matches for unordered silent video/external WAV collections, retaining ambiguous and unmatched outcomes. Representative production accuracy remains unvalidated. Desktop UI and export remain later milestones.
+**Status: Milestone E — desktop review and verified export.** The React/Tauri app supports folder import, offline batch analysis, synchronized previews, manual adjustments, saved approvals, and stream-copy MOV/MKV exports with exact PCM validation. Matching remains experimental; representative production accuracy is unvalidated. See the [desktop guide](docs/evaluation/milestone-e.md) for use, building, and current limits.
 
 ## Quick start
 

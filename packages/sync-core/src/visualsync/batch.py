@@ -43,7 +43,7 @@ def _decisions(inputs,available,decisions):
             if valid: locked.append({'video_id':v.id,'audio_id':a.id,'offset':d['offset']})
             else: warnings.append({'video_path':d['video_path'],'audio_path':d['audio_path'],
                                    'reason':'Approved source changed, unavailable or outside this collection; explicit review required'})
-        elif valid:
+        elif valid and d['status']=='rejected':
             rejected.add((v.id,a.id))
     return locked,rejected,warnings
 
@@ -133,6 +133,8 @@ def analyze_batch(inputs,models,channel=0,max_offset=30,top_k=5,cache=None,with_
                 corroboration=None
                 if with_slate and slate.get(v) is not None and slate.get(a) is not None:
                     corroboration=_serialize(align_events(slate[v],slate[a]))
+                    corroboration['visual_events']=[_serialize(event) for event in slate[v]]
+                    corroboration['audio_events']=[_serialize(event) for event in slate[a]]
                 record={'video_id':v,'audio_id':a,**combine_evidence(speech,corroboration)}
                 # Keep native PTS for the selected supporting windows when available.
                 pts=vmeta.get('source_pts',[])

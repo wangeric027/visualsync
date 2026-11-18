@@ -42,6 +42,11 @@ class AssetStore:
                 status TEXT NOT NULL, offset TEXT NOT NULL, run_id TEXT NOT NULL,
                 PRIMARY KEY(video_path,audio_path)
             );
+            CREATE TABLE IF NOT EXISTS export_publications (
+                output TEXT PRIMARY KEY, staged TEXT NOT NULL,
+                manifest_sha256 TEXT NOT NULL, result TEXT NOT NULL,
+                status TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, status TEXT NOT NULL,
                 manifest_sha256 TEXT NOT NULL, results TEXT, error TEXT
@@ -143,3 +148,40 @@ class AssetStore:
         except Exception:
             self.connection.rollback(); raise
         return {'video_id':video_id,'audio_id':audio_id,'status':status,'offset':value,'run_id':run_id}
+
+    def save_manual_review(self, run_id, video_id, audio_id, offset, status='draft'):
+        """Explicit human review, including alternatives the matcher abstained on."""
+        from fractions import Fraction
+        if status not in ('draft', 'approved', 'rejected'):
+            raise ValueError('Unknown review status')
+        try:
+            value = Fraction(str(offset))
+            if abs(value) > 1800:
+                raise ValueError('Offset exceeds the 30-minute source limit')
+        except (ValueError, ZeroDivisionError) as exc:
+            raise ValueError('Invalid review offset') from exc
+        run = self.connection.execute('SELECT status,results FROM runs WHERE id=?', (run_id,)).fetchone()
+        if run is None or run['status'] not in ('complete', 'partial'):
+            raise ValueError('Review requires a completed inventory or analysis')
+        assets = {a['id']: a for a in json.loads(run['results']).get('assets', [])}
+        v, a = assets.get(video_id), assets.get(audio_id)
+        if not v or not a or v['kind'] != 'video' or a['kind'] != 'audio':
+            raise ValueError('Unknown review asset')
+        for asset in (v, a):
+            asset['path'] = str(Path(asset['path']).resolve())
+            if fingerprint(Path(asset['path'])) != asset['sha256']:
+                raise ValueError('Source changed since import; import it again')
+        self.connection.execute('BEGIN IMMEDIATE')
+        try:
+            if status == 'approved':
+                conflict = self.connection.execute("SELECT 1 FROM match_decisions WHERE status='approved' AND (video_path=? OR audio_path=?) AND NOT (video_path=? AND audio_path=?)",
+                    (v['path'], a['path'], v['path'], a['path'])).fetchone()
+                if conflict:
+                    raise ValueError('Conflicting approval; reject the previous decision first')
+            self.connection.execute('INSERT INTO match_decisions VALUES (?,?,?,?,?,?,?) ON CONFLICT(video_path,audio_path) DO UPDATE SET video_sha256=excluded.video_sha256,audio_sha256=excluded.audio_sha256,status=excluded.status,offset=excluded.offset,run_id=excluded.run_id',
+                (v['path'], a['path'], v['sha256'], a['sha256'], status, str(value), run_id))
+            self.connection.commit()
+        except Exception:
+            self.connection.rollback()
+            raise
+        return {'video_id': video_id, 'audio_id': audio_id, 'offset': str(value), 'status': status, 'run_id': run_id}

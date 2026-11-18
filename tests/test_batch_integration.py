@@ -186,3 +186,12 @@ class BatchIntegrationTests(unittest.TestCase):
         (audio/'REC_99.WAV').unlink()
         inputs,_=discover_assets(videos,audio)
         self.assertEqual(len(inputs.assets),1)
+
+    def test_batch_retains_slate_event_times_for_review_markers(self):
+        from visualsync.slate_types import VisualClosure, AudioTransient
+        visual=[VisualClosure(Fraction(12,25),Fraction(1,2),12,(0,0,100,50),1.)]
+        audio=[AudioTransient(12800,12900,16000,0,1.,10.)]
+        with patch('visualsync.slate_video.detect_closures',return_value=visual), patch('visualsync.slate_audio.detect_transients',return_value=audio):
+            report=self.analyze(with_slate=True)
+        self.assertEqual(report['pair_evidence'][0]['slate']['visual_events'][0]['first_closed'],'1/2')
+        self.assertEqual(report['pair_evidence'][0]['slate']['audio_events'][0]['sample'],12800)
