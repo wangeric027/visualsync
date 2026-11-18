@@ -41,6 +41,11 @@ def _read(pipe,size,deadline,allow_eof=False):
     return b''.join(chunks)
 
 
+def decoder_command(path, pixel_format):
+    worker = ['--decode'] if getattr(sys, 'frozen', False) else [str(Path(__file__).with_name('_slate_decode.py'))]
+    return [sys.executable, *worker, str(Path(path).resolve()), pixel_format]
+
+
 def iter_video_frames(path: Path, roi=None, max_frames=300000, pixel_format="gray", timeout=300):
     validate_roi(roi)
     if type(max_frames) is not int or max_frames<=0:
@@ -50,7 +55,7 @@ def iter_video_frames(path: Path, roi=None, max_frames=300000, pixel_format="gra
     channels = 3 if pixel_format == "bgr24" else 1
     deadline=monotonic()+timeout
     with tempfile.TemporaryFile() as errors:
-        process=subprocess.Popen([sys.executable,str(Path(__file__).with_name('_slate_decode.py')),str(Path(path).resolve()),pixel_format],
+        process=subprocess.Popen(decoder_command(path, pixel_format),
                                  stdout=subprocess.PIPE,stderr=errors,bufsize=0)
         try:
             origin=None; previous=None; index=0

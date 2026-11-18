@@ -37,6 +37,10 @@ def timeline(path):
     if any(Fraction(p.get('duration_time', '0')) <= 0 for p in packets):
         raise ValueError('Video packet durations are unavailable; export cannot verify timing')
     duration = max(Fraction(p['pts_time']) + Fraction(p['duration_time']) for p in packets) - origin
+    info = probe(path)
+    stream = next(s for s in info.streams if s['codec_type'] == 'video')
+    if abs(info.duration - duration) <= Fraction(stream['time_base']):
+        duration = info.duration
     if not 0 < duration <= 1800:
         raise ValueError('Video duration exceeds supported export limits')
     return packets, origin, duration

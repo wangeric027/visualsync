@@ -1,0 +1,104 @@
+import json
+from pathlib import Path
+import sys
+import tempfile
+import time
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packages/sync-core/src'))
+from fastapi.testclient import TestClient
+from visualsync.fixtures import create_fixture
+
+TOKEN='test-session-secret-with-at-least-32-bytes'
+
+class DesktopTests(unittest.TestCase):
+    def setUp(self):
+        from visualsync.desktop import create_app
+        self.temp=tempfile.TemporaryDirectory(); self.root=Path(self.temp.name).resolve()
+        create_fixture(self.root/'media')
+        self.app=create_app(TOKEN,self.root/'workspace')
+        self.client=TestClient(self.app,base_url='http://127.0.0.1',headers={'Authorization':'Bearer '+TOKEN})
+        self.client.__enter__()
+
+    def tearDown(self):
+        self.client.__exit__(None,None,None); self.temp.cleanup()
+
+    def open(self):
+        response=self.client.post('/project',json={'directory':str(self.root/'project'),'videos':str(self.root/'media'),'audio':str(self.root/'media'),'models':str(self.root/'models')})
+        self.assertEqual(response.status_code,200,response.text)
+        return response.json()
+
+    def job(self,kind,**fields):
+        response=self.client.post('/jobs/'+kind,json=fields)
+        self.assertEqual(response.status_code,202,response.text)
+        for _ in range(200):
+            state=self.client.get('/state').json()
+            if state['job']['status']!='running': return state['job']
+            time.sleep(.025)
+        self.fail('Job did not complete')
+
+    def import_media(self):
+        self.open(); job=self.job('import'); self.assertEqual(job['status'],'complete',job)
+        return self.client.get('/state').json()
+
+    def pair(self,state):
+        assets=state['run']['assets']
+        v=next(a for a in assets if a['path'].endswith('positive.mkv'))
+        a=next(a for a in assets if a['path'].endswith('positive.wav'))
+        return {'run_id':state['run']['run_id'],'video_id':v['id'],'audio_id':a['id'],'offset':'1/4'}
+
+    def test_auth_origin_and_host_are_required(self):
+        self.assertEqual(self.client.get('/state',headers={'Authorization':''}).status_code,401)
+        self.assertEqual(self.client.get('/state',headers={'Origin':'https://evil.example'}).status_code,403)
+        self.assertEqual(self.client.get('/state',headers={'Host':'evil.example'}).status_code,403)
+        self.assertEqual(self.client.get('/state').status_code,200)
+        self.assertEqual(self.client.get('/media/not-a-handle').status_code,404)
+
+    def test_import_review_resume_and_export(self):
+        state=self.import_media(); self.assertEqual(len(state['run']['assets']),6)
+        pair=self.pair(state)
+        self.assertEqual(self.client.post('/review',json={**pair,'status':'approved'}).status_code,200)
+        self.client.post('/project',json={'directory':str(self.root/'project')})
+        self.assertEqual(self.client.get('/state').json()['decisions'][0]['status'],'approved')
+        job=self.job('export',**pair,output=str(self.root/'export.mkv'))
+        self.assertEqual(job['status'],'complete',job)
+        self.assertTrue((self.root/'export.mkv.visualsync.json').exists())
+        self.assertEqual(len(self.client.get('/state').json()['exports']),1)
+        self.client.post('/review',json={**pair,'offset':'0','status':'draft'})
+        job=self.job('export',**pair,output=str(self.root/'unapproved.mkv'))
+        self.assertEqual(job['status'],'failed'); self.assertFalse((self.root/'unapproved.mkv').exists())
+
+    def test_preview_is_aligned_seekable_and_handles_expire_on_reopen(self):
+        state=self.import_media(); pair=self.pair(state)
+        job=self.job('preview',**pair)
+        self.assertEqual(job['status'],'complete',job)
+        result=job['result']; self.assertEqual(result['offset'],'1/4')
+        self.assertTrue(result['waveform']); self.assertEqual(result['duration'],2)
+        media=self.client.get(result['media'],headers={'Range':'bytes=0-31','Authorization':''})
+        self.assertEqual(media.status_code,206); self.assertEqual(len(media.content),32)
+        self.client.post('/project',json={'directory':str(self.root/'project')})
+        self.assertEqual(self.client.get(result['media']).status_code,404)
+
+    def test_invalid_project_preserves_current_project_and_source_files(self):
+        self.open()
+        r=self.client.post('/project',json={'directory':str(self.root/'media'),'videos':str(self.root/'media'),'audio':str(self.root/'media')})
+        self.assertEqual(r.status_code,400)
+        self.assertEqual(self.client.get('/state').json()['project']['directory'],str(self.root/'project'))
+        self.assertFalse((self.root/'media/project.json').exists())
+
+    def test_failed_analysis_is_visible_and_manual_review_still_works(self):
+        state=self.import_media(); pair=self.pair(state)
+        job=self.job('analyze')
+        self.assertEqual(job['status'],'failed')
+        self.assertTrue(job['error'])
+        self.assertEqual(self.client.post('/review',json={**pair,'status':'draft'}).status_code,200)
+
+    def test_interrupted_job_and_run_are_marked_on_reopen(self):
+        self.import_media()
+        (self.root/'project/job.json').write_text(json.dumps({'id':'old','kind':'preview','status':'running'}))
+        from visualsync.storage import AssetStore
+        with AssetStore(self.root/'project/project.sqlite3') as s: s.start_run('interrupted')
+        self.client.post('/project',json={'directory':str(self.root/'project')})
+        state=self.client.get('/state').json()
+        self.assertEqual(state['job']['status'],'failed')
+        self.assertIn('interrupted',state['job']['error'].lower())
+        self.assertEqual(state['runs'][-1]['status'],'failed')
