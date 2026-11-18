@@ -56,6 +56,11 @@ class DesktopTests(unittest.TestCase):
     def test_import_review_resume_and_export(self):
         state=self.import_media(); self.assertEqual(len(state['run']['assets']),6)
         pair=self.pair(state)
+        video=next(a for a in state['run']['assets'] if a['id']==pair['video_id'])
+        thumb=self.client.get(video['thumbnail'])
+        self.assertEqual(thumb.status_code,200)
+        self.assertEqual(thumb.headers['content-type'],'image/jpeg')
+        self.assertTrue(thumb.content.startswith(bytes.fromhex('ffd8')))
         self.assertEqual(self.client.post('/review',json={**pair,'status':'approved'}).status_code,200)
         self.client.post('/project',json={'directory':str(self.root/'project')})
         self.assertEqual(self.client.get('/state').json()['decisions'][0]['status'],'approved')
@@ -102,3 +107,44 @@ class DesktopTests(unittest.TestCase):
         self.assertEqual(state['job']['status'],'failed')
         self.assertIn('interrupted',state['job']['error'].lower())
         self.assertEqual(state['runs'][-1]['status'],'failed')
+
+    def test_running_job_blocks_review_project_switch_and_second_job(self):
+        import threading
+        from unittest.mock import patch
+        state=self.import_media(); pair=self.pair(state)
+        entered=threading.Event(); release=threading.Event()
+        service=self.app.state.service; original=service.perform
+        def delayed(kind,data):
+            entered.set(); release.wait(5); return original(kind,data)
+        with patch.object(service,'perform',side_effect=delayed):
+            self.assertEqual(self.client.post('/jobs/preview',json=pair).status_code,202)
+            self.assertTrue(entered.wait(2))
+            try:
+                self.assertEqual(self.client.post('/review',json={**pair,'status':'approved'}).status_code,400)
+                self.assertEqual(self.client.post('/project',json={'directory':str(self.root/'project')}).status_code,400)
+                self.assertEqual(self.client.post('/jobs/import',json={}).status_code,400)
+                self.assertEqual(self.client.get('/state').json()['job']['status'],'running')
+            finally: release.set()
+            for _ in range(200):
+                if self.client.get('/state').json()['job']['status']!='running': break
+                time.sleep(.025)
+
+    def test_missing_models_error_gives_gui_recovery(self):
+        self.import_media(); job=self.job('analyze')
+        self.assertEqual(job['status'],'failed')
+        self.assertNotIn('run visualsync',job['error'])
+        self.assertIn('models folder',job['error'])
+
+    def test_removed_recording_can_release_old_approval(self):
+        state=self.import_media(); pair=self.pair(state)
+        self.client.post('/review',json={**pair,'status':'approved'})
+        decision=self.client.get('/state').json()['decisions'][0]
+        Path(decision['audio_path']).unlink(); self.job('import')
+        response=self.client.post('/release',json={'video_path':decision['video_path'],'audio_path':decision['audio_path']})
+        self.assertEqual(response.status_code,200,response.text)
+        self.assertEqual(self.client.get('/state').json()['decisions'][0]['status'],'rejected')
+        state=self.client.get('/state').json(); assets=state['run']['assets']
+        video=next(a for a in assets if a['path']==decision['video_path'])
+        audio=next(a for a in assets if a['kind']=='audio')
+        response=self.client.post('/review',json={'run_id':state['run']['run_id'],'video_id':video['id'],'audio_id':audio['id'],'offset':'0','status':'approved'})
+        self.assertEqual(response.status_code,200,response.text)

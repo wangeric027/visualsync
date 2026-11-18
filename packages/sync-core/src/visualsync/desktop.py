@@ -89,7 +89,16 @@ class ProjectService:
                 result['runs']=[{'id':r['id'],'status':r['status'],'error':r['error']} for r in rows]
                 usable=[r for r in rows if r['results'] and r['status'] in ('complete','partial')]
                 active=next((r for r in reversed(rows) if r['status']=='running' and r['results']),None)
-                if usable: result['run']=json.loads(usable[-1]['results'])
+                if usable:
+                    result['run']=json.loads(usable[-1]['results'])
+                    for asset in result['run'].get('assets',[]):
+                        if asset['kind']!='video': continue
+                        thumb=(self.root/'thumbnails'/(asset['sha256']+'.jpg')).resolve()
+                        if thumb.is_relative_to(self.root/'thumbnails') and thumb.is_file():
+                            handle=next((h for h,p in self.media.items() if p==thumb),None)
+                            if handle is None:
+                                handle=secrets.token_urlsafe(32); self.media[handle]=thumb
+                            asset['thumbnail']='/media/'+handle
                 result['progress']=json.loads(active['results']) if active else None
                 result['decisions']=store.list_decisions()
                 result['inventory']=store.list_assets()
@@ -129,7 +138,10 @@ class ProjectService:
             result=self.perform(kind,data)
             with self.lock: self.job.update(status='complete',result=result)
         except Exception as exc:
-            with self.lock: self.job.update(status='failed',error=str(exc))
+            message=str(exc)
+            if message.startswith('Missing model file:'):
+                message='Speech models are missing. Choose a models folder containing syncnet_v2.model and yunet.onnx in Folders & analysis settings.'
+            with self.lock: self.job.update(status='failed',error=message)
         finally:
             with self.lock: write_json(root/'job.json',self.job)
 
@@ -156,6 +168,16 @@ class ProjectService:
                         imported=store.import_asset(asset.path,asset.kind)
                         if Fraction(imported['metadata']['duration'])>1800: raise ValueError('Source exceeds 30-minute limit')
                         assets.append({**asdict(asset),'path':str(asset.path),'sha256':imported['sha256']})
+                        if asset.kind=='video':
+                            from .export import command
+                            thumbnails=self.root/'thumbnails'; thumbnails.mkdir(exist_ok=True)
+                            thumbnail=thumbnails/(imported['sha256']+'.jpg')
+                            if not thumbnail.exists():
+                                try:
+                                    command(['ffmpeg','-v','error','-nostdin','-n','-i',str(asset.path),
+                                        '-map','0:v:0','-frames:v','1','-vf','scale=160:90:force_original_aspect_ratio=decrease',str(thumbnail)])
+                                except ValueError:
+                                    thumbnail.unlink(missing_ok=True)
                     except (OSError,ValueError) as exc: errors.append({'asset_id':asset.id,'error':str(exc)})
                 result={'run_id':run_id,'method':'inventory','status':'partial' if errors else 'complete',
                         'assets':assets,'asset_errors':errors,'ignored_files':ignored,'predictions':[],'pair_evidence':[],
@@ -222,10 +244,22 @@ def create_app(token, workspace, development=False):
     @app.post('/review')
     def review(data:dict): return service.review(data)
 
+    @app.post('/release')
+    def release(data:dict):
+        with service.lock:
+            service.idle()
+            with AssetStore(service.database) as store:
+                with store.connection:
+                    changed=store.connection.execute("UPDATE match_decisions SET status='rejected' WHERE video_path=? AND audio_path=?",
+                        (str(Path(data['video_path']).resolve()),str(Path(data['audio_path']).resolve()))).rowcount
+                if not changed: raise ValueError('Unknown saved decision')
+            return service.state()
+
     @app.post('/settings')
     def settings(data:dict):
         with service.lock:
             service.idle()
+            service.root
             models=Path(data['models']).expanduser().resolve()
             service.project['models']=str(models)
             write_json(service.root/'project.json',service.project)
@@ -238,5 +272,5 @@ def create_app(token, workspace, development=False):
     def media(handle:str):
         with service.lock: path=service.media.get(handle)
         if path is None or not path.is_file(): return JSONResponse({'error':'Preview expired'},404)
-        return FileResponse(path,media_type='video/mp4')
+        return FileResponse(path,media_type='image/jpeg' if path.suffix=='.jpg' else 'video/mp4')
     return app

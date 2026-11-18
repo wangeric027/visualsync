@@ -15,9 +15,44 @@ jobs:
           python-version: ${{ matrix.python-version }}
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - run: python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-      - run: python -m pip install ".[speech]"
+      - run: python -m pip install ".[speech,desktop,desktop-test]"
       - run: python -m unittest discover -s tests -v
       - run: visualsync fixture benchmarks/generated/ci
       - run: visualsync benchmark benchmarks/generated/ci/manifest.json --database benchmarks/generated/ci.sqlite3 --report benchmarks/reports/ci.json
       - run: visualsync fixture --slate benchmarks/generated/slate-ci
       - run: visualsync benchmark benchmarks/generated/slate-ci/manifest.json --method slate --database benchmarks/generated/slate-ci.sqlite3 --report benchmarks/reports/slate-ci.json
+
+  desktop-ui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python -m venv .venv && .venv/bin/python -m pip install -e ".[desktop,desktop-test]"
+      - run: npm ci
+        working-directory: apps/desktop
+      - run: npm run build
+        working-directory: apps/desktop
+      - run: npx playwright install --with-deps chromium
+        working-directory: apps/desktop
+      - run: npm test
+        working-directory: apps/desktop
+  desktop-native:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: dtolnay/rust-toolchain@stable
+      - run: npm ci && npm run build
+        working-directory: apps/desktop
+      - run: mkdir -p apps/desktop/src-tauri/runtime && touch apps/desktop/src-tauri/runtime/.ci-placeholder
+      - run: cargo test --manifest-path apps/desktop/src-tauri/Cargo.toml --locked

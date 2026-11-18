@@ -14,3 +14,13 @@ benchmarks/reports/
 .env
 models/
 datasets/
+node_modules/
+apps/desktop/dist/
+apps/desktop/test-results/
+apps/desktop/playwright-report/
+apps/desktop/test-context.json
+apps/desktop/src-tauri/target/
+apps/desktop/src-tauri/runtime/
+
+*.tsbuildinfo
+apps/desktop/src-tauri/gen/
