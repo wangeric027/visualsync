@@ -10,6 +10,7 @@ import tempfile
 
 from .media import fingerprint, probe
 from .storage import AssetStore, database_paths
+from .publication import publish_exclusive
 
 PCM = {'pcm_s16le': ('s16le', 2), 'pcm_s24le': ('s24le', 3), 'pcm_s32le': ('s32le', 4)}
 
@@ -104,10 +105,15 @@ def export_approved(database, video_path, audio_path, output):
         raise ValueError('Export container must be MOV or MKV; picture is never transcoded')
     if {output, manifest_path} & ({video, audio} | database_paths(database)):
         raise ValueError('Export must not replace sources or project data')
-    if output.exists() or manifest_path.exists():
-        raise FileExistsError('Export or manifest already exists; choose a new name')
+    if os.path.lexists(output):
+        raise FileExistsError('Export already exists; choose a new name')
     with AssetStore(database) as store:
         decision = approval(store, video, audio)
+        pending = store.connection.execute("SELECT * FROM export_publications WHERE output=? AND status='pending'", (str(output),)).fetchone()
+        if pending is not None:
+            return recover_publication(store, dict(pending), decision, output, manifest_path)
+    if os.path.lexists(manifest_path):
+        raise FileExistsError('Export manifest already exists; choose a new name')
     check_sources(decision)
     packets, origin, duration = timeline(video)
     with tempfile.TemporaryDirectory(prefix='.visualsync-export-', dir=output.parent) as temp:
@@ -139,32 +145,79 @@ def export_approved(database, video_path, audio_path, output):
                 or int(out_audio['sample_rate']) != audio_info['sample_rate']
                 or abs(Fraction(out_audio.get('start_time', '0'))) > tolerance):
             raise ValueError('Export altered audio format, channels, or start time')
+        output_layout = out_audio.get('channel_layout') or {1:'mono',2:'stereo'}.get(audio_info['channels'])
+        if audio_info['channel_layout'] and output_layout != audio_info['channel_layout']:
+            raise ValueError('Export container lost the source channel layout; choose MOV instead')
         decoded = Path(temp)/'verified.pcm'
         command(['ffmpeg', '-v', 'error', '-nostdin', '-n', '-i', str(staged), '-map', '0:a:0',
                  '-c:a', audio_info['codec'], '-f', audio_info['raw_format'], str(decoded)])
         digest = fingerprint(aligned)
         if fingerprint(decoded) != digest or decoded.stat().st_size != audio_info['sample_frames'] * audio_info['channels'] * audio_info['sample_width']:
             raise ValueError('Export changed audio samples, padding, duration, or channel order')
-        check_sources(decision)
         result = {'schema_version': 1, 'output': str(output), 'output_sha256': fingerprint(staged),
                   'approval': decision, 'video_origin': str(origin), 'duration': str(duration), 'audio': audio_info,
                   'validation': {'video_packets_preserved': True, 'video_packet_count': len(packets),
                                  'video_timing_preserved': True, 'audio_samples_sha256': digest,
-                                 'audio_samples_preserved': True, 'readable': True}}
+                                 'audio_samples_preserved': True, 'channel_layout_preserved': True, 'readable': True}}
         staged_manifest = Path(temp)/'manifest.json'
         staged_manifest.write_text(json.dumps(result, indent=2) + '\n')
-        # The approval cannot be edited between the final check and publication.
+        for durable in (staged, staged_manifest):
+            with durable.open('rb') as file:
+                os.fsync(file.fileno())
         with AssetStore(database) as store:
-            store.connection.execute('BEGIN IMMEDIATE')
-            if approval(store, video, audio) != decision:
-                raise ValueError('Approval changed during export')
-            linked = False
+            # Commit the recovery record before either public filename appears.
+            with store.connection:
+                store.connection.execute('INSERT INTO export_publications VALUES (?,?,?,?,?)',
+                    (str(output),str(staged),fingerprint(staged_manifest),json.dumps(result),'pending'))
+            manifest_published=False
             try:
-                os.link(staged, output); linked = True
-                os.link(staged_manifest, manifest_path)
+                store.connection.execute('BEGIN IMMEDIATE')
+                if approval(store, video, audio) != decision:
+                    raise ValueError('Approval changed during export')
+                check_sources(decision)
+                publish_exclusive(staged_manifest, manifest_path)
+                manifest_published=True
+                publish_exclusive(staged, output)  # Movie appears only after its validation record.
+                store.connection.execute("UPDATE export_publications SET status='complete' WHERE output=?",(str(output),))
+                store.connection.commit()
             except Exception:
-                if linked:
-                    output.unlink()
+                store.connection.rollback()
+                if not output.exists():
+                    if manifest_published and manifest_path.is_file() and fingerprint(manifest_path)==fingerprint_bytes(json.dumps(result,indent=2)+'\n'):
+                        manifest_path.unlink()
+                    with store.connection:
+                        store.connection.execute('DELETE FROM export_publications WHERE output=?',(str(output),))
                 raise
-            store.connection.commit()
+    return result
+
+
+def fingerprint_bytes(value):
+    return hashlib.sha256(value.encode()).hexdigest()
+
+
+def recover_publication(store, pending, decision, output, manifest_path):
+    """Resume only a publication owned by this project's durable transaction."""
+    result=json.loads(pending['result']); staged=Path(pending['staged'])
+    if staged.parent.parent!=output.parent or not staged.parent.name.startswith('.visualsync-export-'):
+        raise ValueError('Invalid interrupted export location')
+    if result['approval']!=decision:
+        raise ValueError('Approval changed since interrupted export; choose a new destination')
+    if not staged.is_file() or fingerprint(staged)!=result['output_sha256']:
+        raise ValueError('Interrupted export data is missing or changed; choose a new destination')
+    available_manifest=manifest_path if os.path.lexists(manifest_path) else staged.parent/'manifest.json'
+    if not available_manifest.is_file() or fingerprint(available_manifest)!=pending['manifest_sha256']:
+        raise ValueError('Interrupted export manifest changed; choose a new destination')
+    store.connection.execute('BEGIN IMMEDIATE')
+    try:
+        if approval(store,Path(decision['video_path']),Path(decision['audio_path']))!=decision:
+            raise ValueError('Approval changed during export recovery')
+        check_sources(decision)
+        if available_manifest!=manifest_path:
+            publish_exclusive(available_manifest,manifest_path)
+        publish_exclusive(staged,output)
+        store.connection.execute("UPDATE export_publications SET status='complete' WHERE output=?",(str(output),))
+        store.connection.commit()
+    except Exception:
+        store.connection.rollback(); raise
+    shutil.rmtree(staged.parent)
     return result

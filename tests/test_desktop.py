@@ -148,3 +148,20 @@ class DesktopTests(unittest.TestCase):
         audio=next(a for a in assets if a['kind']=='audio')
         response=self.client.post('/review',json={'run_id':state['run']['run_id'],'video_id':video['id'],'audio_id':audio['id'],'offset':'0','status':'approved'})
         self.assertEqual(response.status_code,200,response.text)
+
+    def test_second_service_cannot_recover_or_write_an_open_project(self):
+        from visualsync.desktop import create_app
+        state=self.import_media()
+        service=self.app.state.service
+        from visualsync.storage import AssetStore
+        with AssetStore(service.database) as store: running=store.start_run('live-analysis')
+        original_job={'id':'live','kind':'analyze','status':'running'}
+        (self.root/'project/job.json').write_text(json.dumps(original_job))
+        other=create_app(TOKEN,self.root/'other-workspace')
+        with TestClient(other,base_url='http://127.0.0.1',headers={'Authorization':'Bearer '+TOKEN}) as client:
+            response=client.post('/project',json={'directory':str(self.root/'project')})
+            self.assertEqual(response.status_code,400,response.text)
+            self.assertIn('already open',response.json()['error'])
+            self.assertEqual(json.loads((self.root/'project/job.json').read_text()),original_job)
+            with AssetStore(service.database) as store:
+                self.assertEqual(store.connection.execute('SELECT status FROM runs WHERE id=?',(running,)).fetchone()[0],'running')

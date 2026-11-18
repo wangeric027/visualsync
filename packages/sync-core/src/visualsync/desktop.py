@@ -18,6 +18,7 @@ from starlette.middleware.cors import CORSMiddleware
 
 from .media import fingerprint
 from .storage import AssetStore
+from .project_lock import acquire_project, release_project
 
 
 def write_json(path, data):
@@ -30,12 +31,12 @@ def write_json(path, data):
 class ProjectService:
     def __init__(self, workspace):
         self.workspace=Path(workspace).resolve(); self.workspace.mkdir(parents=True,exist_ok=True)
-        self.project=None; self.job=None; self.media={}; self.lock=threading.RLock()
+        self.project=None; self.project_lock=None; self.startup_error=None; self.job=None; self.media={}; self.lock=threading.RLock()
         self.pool=ThreadPoolExecutor(max_workers=1,thread_name_prefix='visualsync')
         recent=self.workspace/'recent.json'
         if recent.exists():
             try: self.open(json.loads(recent.read_text()))
-            except (OSError,ValueError,sqlite3.Error): pass
+            except (OSError,ValueError,sqlite3.Error) as exc: self.startup_error=str(exc)
 
     def idle(self):
         if self.job and self.job['status']=='running':
@@ -49,40 +50,53 @@ class ProjectService:
     @property
     def database(self): return self.root/'project.sqlite3'
 
+    def close(self):
+        self.pool.shutdown(wait=True)
+        release_project(self.project_lock); self.project_lock=None
+
     def open(self, data):
         with self.lock:
             self.idle()
             root=Path(data['directory']).expanduser().resolve()
             config=root/'project.json'
-            if config.exists():
-                settings=json.loads(config.read_text())
-                if settings.get('schema_version')!=1: raise ValueError('Unsupported project version')
-            else:
-                if root.exists() and any(root.iterdir()): raise ValueError('Choose an empty folder for a new project')
-                settings={'schema_version':1}
-                for field in ('videos','audio'):
-                    value=Path(data[field]).expanduser().resolve()
-                    if not value.is_dir(): raise ValueError(f'{field.title()} folder does not exist')
-                    settings[field]=str(value)
-                settings['models']=str(Path(data.get('models') or root/'models').expanduser().resolve())
-                root.mkdir(parents=True,exist_ok=True)
-                write_json(config,settings)
-            settings['directory']=str(root)
-            with AssetStore(root/'project.sqlite3') as store:
-                with store.connection:
-                    store.connection.execute("UPDATE runs SET status='failed',error='Interrupted when app closed' WHERE status='running'")
-            self.project=settings; self.media={}; self.job=None
-            if (root/'job.json').exists():
-                self.job=json.loads((root/'job.json').read_text())
-                if self.job['status']=='running':
-                    self.job.update(status='failed',error='Operation interrupted when app closed')
-                    write_json(root/'job.json',self.job)
-            write_json(self.workspace/'recent.json',{'directory':str(root)})
+            if not config.exists() and root.exists() and any(p.name!='.visualsync.lock' for p in root.iterdir()):
+                raise ValueError('Choose an empty folder for a new project')
+            root.mkdir(parents=True,exist_ok=True)
+            same=self.project is not None and str(root)==self.project['directory']
+            descriptor=self.project_lock if same else acquire_project(root)
+            try:
+                if config.exists():
+                    settings=json.loads(config.read_text())
+                    if settings.get('schema_version')!=1: raise ValueError('Unsupported project version')
+                else:
+                    settings={'schema_version':1}
+                    for field in ('videos','audio'):
+                        value=Path(data[field]).expanduser().resolve()
+                        if not value.is_dir(): raise ValueError(f'{field.title()} folder does not exist')
+                        settings[field]=str(value)
+                    settings['models']=str(Path(data.get('models') or root/'models').expanduser().resolve())
+                    write_json(config,settings)
+                settings['directory']=str(root)
+                with AssetStore(root/'project.sqlite3') as store:
+                    with store.connection:
+                        store.connection.execute("UPDATE runs SET status='failed',error='Interrupted when app closed' WHERE status='running'")
+                saved_job=None
+                if (root/'job.json').exists():
+                    saved_job=json.loads((root/'job.json').read_text())
+                    if saved_job['status']=='running':
+                        saved_job.update(status='failed',error='Operation interrupted when app closed')
+                        write_json(root/'job.json',saved_job)
+                write_json(self.workspace/'recent.json',{'directory':str(root)})
+            except Exception:
+                if not same: release_project(descriptor)
+                raise
+            if not same: release_project(self.project_lock)
+            self.project_lock=descriptor; self.project=settings; self.media={}; self.job=saved_job; self.startup_error=None
             return self.state()
 
     def state(self):
         with self.lock:
-            result={'project':self.project,'job':self.job,'run':None,'runs':[],'decisions':[],'exports':[]}
+            result={'startup_error':self.startup_error,'project':self.project,'job':self.job,'run':None,'runs':[],'decisions':[],'exports':[]}
             if not self.project: return result
             with AssetStore(self.database) as store:
                 rows=store.connection.execute('SELECT id,status,results,error FROM runs ORDER BY rowid').fetchall()
@@ -209,7 +223,7 @@ def create_app(token, workspace, development=False):
     @asynccontextmanager
     async def lifespan(app):
         yield
-        service.pool.shutdown(wait=True)
+        service.close()
     app=FastAPI(docs_url=None,redoc_url=None,openapi_url=None,lifespan=lifespan)
     app.state.service=service
     origins=['tauri://localhost','http://tauri.localhost']

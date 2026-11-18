@@ -3,3 +3,5 @@
 .take-thumb{overflow:hidden}.take-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}.take-thumb>span,.take-thumb small{z-index:1;text-shadow:0 1px 3px black}.take-thumb>span{background:#0005;padding:0 3px;border-radius:3px}
 
 .saved-approvals{margin-top:18px;font-size:11px;color:#99b5b7}.saved-approvals summary{cursor:pointer}.saved-approvals>div{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #2b3d40;padding:10px 0}.saved-approvals small{display:block;color:#a6a17e}.saved-approvals button{font-size:10px}
+
+.take-info small{font-size:9px;line-height:1.5}.take-info .candidate-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#acc2c3}.take{align-items:flex-start}.take-thumb{margin-top:2px}

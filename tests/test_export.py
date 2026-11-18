@@ -104,3 +104,66 @@ class ExportTests(unittest.TestCase):
         self.assertEqual(result['audio']['channels'],6)
         self.assertEqual(result['audio']['sample_width'],2)
         self.assertEqual(result['audio']['offset_samples'],0)
+
+    def test_explicit_channel_layout_is_preserved_or_container_refused(self):
+        from visualsync.media import probe
+        for layout in ('5.1(side)','quad','3.0(back)'):
+            named=self.root/(layout.replace('/','-')+'.wav')
+            subprocess.run(['ffmpeg','-v','error','-f','lavfi','-i',f'anullsrc=r=8000:cl={layout}',
+                            '-t','1','-c:a','pcm_s24le',str(named)],check=True)
+            self.audio=named
+            with AssetStore(self.db) as s:
+                self.run=s.start_run(layout)
+                s.finish_run(self.run,{'assets':[{'id':i,'kind':k,'path':str(p),'sha256':fingerprint(p)} for i,k,p in [('v','video',self.video),('a','audio',self.audio)]]})
+            self.review()
+            with self.assertRaisesRegex(ValueError,'layout'):
+                self.export(layout+'.mkv')
+            self.assertFalse((self.root/(layout+'.mkv')).exists())
+            with AssetStore(self.db) as s: s.save_manual_review(self.run,'v','a','0','rejected')
+
+    def test_source_change_during_output_hash_is_caught_before_publication(self):
+        from unittest.mock import patch
+        from visualsync import export
+        self.review(); original=export.fingerprint; changed=False
+        def hashing(path):
+            nonlocal changed
+            digest=original(path)
+            if Path(path).name=='output.mkv' and not changed:
+                changed=True; self.audio.write_bytes(self.audio.read_bytes()+b'changed')
+            return digest
+        with patch.object(export,'fingerprint',side_effect=hashing):
+            with self.assertRaisesRegex(ValueError,'changed'): self.export()
+        self.assertTrue(changed); self.assertFalse((self.root/'out.mkv').exists())
+
+    def test_publication_works_without_hardlink_support(self):
+        import errno
+        from unittest.mock import patch
+        self.review()
+        with patch('os.link',side_effect=OSError(errno.EOPNOTSUPP,'Hard links not supported')):
+            self.export()
+        self.assertTrue((self.root/'out.mkv').is_file())
+
+    def test_interruption_after_manifest_can_resume_without_overwriting(self):
+        import os
+        from visualsync import export
+        self.assertTrue(hasattr(export,'publish_exclusive'),'An exclusive, recoverable publication operation is required')
+        self.review()
+        script='''
+import os,sys
+from pathlib import Path
+from visualsync import export
+original=export.publish_exclusive
+def interrupted(source,destination):
+ original(source,destination)
+ if str(destination).endswith('.visualsync.json'): os._exit(77)
+export.publish_exclusive=interrupted
+export.export_approved(*map(Path,sys.argv[1:]))
+'''
+        result=subprocess.run([sys.executable,'-c',script,str(self.db),str(self.video),str(self.audio),str(self.root/'out.mkv')],
+            env={**os.environ,'PYTHONPATH':str(Path(__file__).resolve().parents[1]/'packages/sync-core/src')},capture_output=True)
+        self.assertEqual(result.returncode,77,result.stderr.decode())
+        self.assertFalse((self.root/'out.mkv').exists())
+        manifest=self.root/'out.mkv.visualsync.json'; self.assertTrue(manifest.exists()); original=manifest.read_bytes()
+        self.export()
+        self.assertEqual(original,manifest.read_bytes()); self.assertTrue((self.root/'out.mkv').is_file())
+        with self.assertRaises(FileExistsError): self.export()

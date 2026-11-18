@@ -42,6 +42,11 @@ class AssetStore:
                 status TEXT NOT NULL, offset TEXT NOT NULL, run_id TEXT NOT NULL,
                 PRIMARY KEY(video_path,audio_path)
             );
+            CREATE TABLE IF NOT EXISTS export_publications (
+                output TEXT PRIMARY KEY, staged TEXT NOT NULL,
+                manifest_sha256 TEXT NOT NULL, result TEXT NOT NULL,
+                status TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS runs (
                 id TEXT PRIMARY KEY, status TEXT NOT NULL,
                 manifest_sha256 TEXT NOT NULL, results TEXT, error TEXT

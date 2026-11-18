@@ -41,3 +41,7 @@ Run full Python tests, frontend/browser suite, type-check, Rust tests/build, act
 - Untrusted websites, arbitrary paths, stale media handles, child lifecycle: authenticated API/lifecycle tests.
 - App interrupted during analysis/export, reopened drafts and revoked approvals: persistence/job tests.
 - Packaged offline runtime dependencies and model paths containing spaces: packaged smoke and frozen decoder test.
+
+## Execution record — November 18, 2026
+
+Tasks 1–4 implemented and verified. Whole-branch independent review completed; all nine Important findings have regression tests and fixes in one pass. No review minors deferred. Python 3.11/3.13: 119 tests each, 117 pass and two optional model tests skipped. Five browser workflows and production frontend build pass. Packaged model smoke, final native bundle, publication/CI evidence are recorded in `docs/evaluation/milestone-e-verification.md`. Actual exFAT mounting was denied by this host; no-hardlink publication and forced-exit recovery are tested on the available filesystem.

@@ -5,6 +5,7 @@ from pathlib import Path
 import socket
 import sys
 import threading
+import time
 
 
 def main():
@@ -26,8 +27,13 @@ def main():
         sys.stdin.read()
         os._exit(0)
     threading.Thread(target=parent_closed,daemon=True).start()
-    print(json.dumps({'port':sock.getsockname()[1]}),flush=True)
     server=uvicorn.Server(uvicorn.Config(app,log_level='error',access_log=False,host='127.0.0.1'))
+    def announce_ready():
+        while not server.started:
+            if server.should_exit: return
+            time.sleep(.01)
+        print(json.dumps({'port':sock.getsockname()[1]}),flush=True)
+    threading.Thread(target=announce_ready,daemon=True).start()
     server.run(sockets=[sock])
 
 
