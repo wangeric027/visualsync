@@ -1,0 +1,33 @@
+"""Performance reports must not turn short or incomplete runs into release claims."""
+import json
+from pathlib import Path
+import sys
+import tempfile
+import unittest
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'packages/sync-core/src'))
+from visualsync import performance
+
+
+class PerformanceTests(unittest.TestCase):
+    def test_memory_units_are_bytes_on_both_supported_platforms(self):
+        self.assertEqual(performance.rss_bytes(1024,'Darwin'),1024)
+        self.assertEqual(performance.rss_bytes(1024,'Linux'),1048576)
+
+    def test_summary_separates_cold_warm_and_never_qualifies_demo(self):
+        rows=[{'kind':kind,'complete':True,'analysis_seconds':seconds,'elapsed_seconds':seconds+1,
+               'cache_hits':hits} for kind,seconds,hits in
+              [('cold',9,0),('cold',8,0),('cold',10,0),('seed',8,0),('warm',2,5)]]
+        result=performance.summarize(rows)
+        self.assertEqual(result['cold_analysis_seconds'],[9,8,10])
+        self.assertEqual(result['warm_analysis_seconds'],[2])
+        self.assertFalse(result['release_gate_eligible'])
+        self.assertEqual(result['reference_gate'],'unvalidated')
+        rows[0]['complete']=False
+        self.assertFalse(performance.summarize(rows)['all_runs_complete'])
+
+    def test_profile_refuses_existing_output_before_launching_work(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory); marker=target/'keep'; marker.write_text('original')
+            with self.assertRaises(FileExistsError):
+                performance.run_profile(target/'missing.json',target/'models',target)
+            self.assertEqual(marker.read_text(),'original')

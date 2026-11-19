@@ -58,6 +58,21 @@ class BatchIntegrationTests(unittest.TestCase):
             saved=store.connection.execute('SELECT status,results FROM runs').fetchone()
             self.assertEqual(saved['status'],'complete')
             self.assertEqual(json.loads(saved['results'])['predictions'],report['predictions'])
+            self.assertEqual(json.loads(saved['results']).get('analysis_seconds'),report['analysis_seconds'])
+
+    def test_retrieval_loads_each_asset_once_and_reuses_validated_cache(self):
+        cold=self.analyze(cache=self.root/'cache')
+        warm=self.analyze(cache=self.root/'cache',filename='warm.json')
+        self.assertEqual(warm['predictions'],cold['predictions'])
+        self.assertTrue(all(row['cache_hit'] for row in warm['extraction']))
+        self.assertEqual(warm['retrieval'].get('descriptor_builds'),4)
+        self.assertEqual(warm['retrieval'].get('descriptor_feature_loads'),4)
+        self.assertEqual(warm['retrieval'].get('temporary_feature_copies'),0)
+        # Corrupted cached data must never be reused or silently converted to a match.
+        next((self.root/'cache').glob('*.npz')).write_bytes(b'corrupted')
+        bad=self.analyze(cache=self.root/'cache',filename='corrupt.json')
+        self.assertEqual(bad['status'],'partial')
+        self.assertFalse(bad['predictions'])
 
     def test_missing_asset_keeps_evidence_but_suppresses_automatic_proposals(self):
         missing=Asset('missing','audio',self.root/'missing.wav','0'*64)

@@ -48,21 +48,43 @@ def speech_mask(samples):
     return mask
 
 
-def audio_features(path,channel,bundle,encoder):
+def mfcc_windows(samples,block_ticks=256):
+    """Upstream 25/10 ms MFCC windows with bounded FFT scratch and global pre-emphasis.
+
+    Each tick starts four MFCC frames later. Blocks overlap the final 16 frames;
+    the first pre-emphasized sample uses its actual predecessor, never a reset.
+    Only the final block may use the upstream zero-padding rule.
+    """
     import python_speech_features
+    if type(block_ticks) is not int or not 1<=block_ticks<=1024:
+        raise ValueError('MFCC block size must be between 1 and 1024 ticks')
+    n=len(samples)
+    frames=1 if n<=400 else 1+(n-400+159)//160
+    count=max(0,min((frames-20)//4+1,(n-3200)//640+1))
+    for first in range(0,count,block_ticks):
+        ticks=min(block_ticks,count-first); start=first*640
+        stop=min(n,start+((ticks-1)*4+19)*160+400)
+        raw=samples[start:stop].astype(np.float64)
+        emphasized=np.empty_like(raw)
+        emphasized[0]=raw[0]-(.97*float(samples[start-1]) if start else 0.)
+        emphasized[1:]=raw[1:]-.97*raw[:-1]
+        coefficients=python_speech_features.mfcc(emphasized,16000,preemph=0).T
+        for local in range(ticks):
+            yield first+local,coefficients[:,local*4:local*4+20]
+
+
+def audio_features(path,channel,bundle,encoder):
     samples,meta=read_audio(path,channel); mask=speech_mask(samples)
-    # Preserve upstream integer-PCM amplitude and default 25 ms / 10 ms MFCC recipe.
-    mfcc=python_speech_features.mfcc(samples,16000).T if len(samples) else np.empty((13,0))
     times=[]; qualities=[]; values=[]; pending=[]; pending_info=[]
     def flush():
         if pending:
             values.extend(encoder.audio(np.stack(pending)))
             for t,q in pending_info: times.append(t); qualities.append(q)
             pending.clear(); pending_info.clear()
-    for tick in range(max(0,min((mfcc.shape[1]-20)//4+1,(len(samples)-3200)//640+1))):
+    for tick,window in mfcc_windows(samples):
         start=tick*640; quality=float(mask[start:start+3200].mean())
         if quality<.5: continue
-        pending.append(mfcc[None,:,tick*4:tick*4+20].astype(np.float32)); pending_info.append((tick,quality))
+        pending.append(window[None].astype(np.float32)); pending_info.append((tick,quality))
         if len(pending)==32: flush()
     flush()
     changes=np.diff(np.r_[False,mask,False].astype(np.int8))
