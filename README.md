@@ -2,7 +2,7 @@
 
 Offline synchronization of silent film footage with separately recorded production audio, targeting macOS on Apple Silicon.
 
-**Status: Milestone E — desktop review and verified export.** The React/Tauri app supports folder import, offline batch analysis, synchronized previews, manual adjustments, saved approvals, and stream-copy MOV/MKV exports with exact PCM validation. Matching remains experimental; representative production accuracy is unvalidated. See the [desktop guide](docs/evaluation/milestone-e.md) for use, building, and current limits.
+**Status: Milestone F — performance tooling and memory improvements implemented; reference acceptance pending.** The desktop app supports offline analysis, review, and verified export. F adds repeatable cold/warm profiling, bounded audio preprocessing and reusable retrieval descriptors. See [performance measurements and limits](docs/evaluation/milestone-f.md). Production accuracy and the M1/8-GB 60-minute/600-second target remain unvalidated.
 
 ## Quick start
 
@@ -91,7 +91,7 @@ The analysis timer includes probing, indexing, baseline processing, source verif
 - `docs/architecture/visualsync-v0.5.md`: approved product design.
 - `docs/superpowers/plans/2026-11-16-milestone-a.md`: implementation plan.
 
-Next: validate SlateSync against real production footage, then **Milestone C — slate-free speech synchronization**. The 60-minute/600-second target remains unverified. No GUI, pretrained model, export operation, or approval bypass is included here.
+Next: collect a representative, labeled production corpus for the full reference benchmark suite. Optional Milestone G fine-tuning depends on suitable training and held-out data; release packaging remains Milestone H work.
 
 ## Licensing
 

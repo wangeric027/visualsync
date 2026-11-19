@@ -1,0 +1,529 @@
+{
+  "measurement_date": "2026-11-18",
+  "hardware": {
+    "cpu": "Apple M2 Pro",
+    "memory_bytes": 17179869184
+  },
+  "release_gate_eligible": false,
+  "before": {
+    "cold_analysis_seconds": [
+      7.8678763750358485,
+      7.362314250029158,
+      7.498309208021965
+    ],
+    "warm_analysis_seconds": [
+      2.049521333014127
+    ],
+    "runs": [
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 7.8678763750358485,
+        "elapsed_seconds": 8.38118895801017,
+        "peak_rss_bytes": 850673664,
+        "largest_child_peak_rss_bytes": 53657600,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.18067,
+        "cpu_system_seconds": 1.380503
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 7.362314250029158,
+        "elapsed_seconds": 7.800214291957673,
+        "peak_rss_bytes": 876822528,
+        "largest_child_peak_rss_bytes": 53837824,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.145716,
+        "cpu_system_seconds": 1.314084
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 7.498309208021965,
+        "elapsed_seconds": 7.962239624990616,
+        "peak_rss_bytes": 862633984,
+        "largest_child_peak_rss_bytes": 53919744,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.15407,
+        "cpu_system_seconds": 1.342233
+      },
+      {
+        "kind": "seed",
+        "complete": true,
+        "analysis_seconds": 7.534786917036399,
+        "elapsed_seconds": 8.035182291001547,
+        "peak_rss_bytes": 846331904,
+        "largest_child_peak_rss_bytes": 54034432,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.365171,
+        "cpu_system_seconds": 1.3117159999999999
+      },
+      {
+        "kind": "warm",
+        "complete": true,
+        "analysis_seconds": 2.049521333014127,
+        "elapsed_seconds": 2.318390291999094,
+        "peak_rss_bytes": 123797504,
+        "largest_child_peak_rss_bytes": 53592064,
+        "cache_hits": 5,
+        "cpu_user_seconds": 1.554962,
+        "cpu_system_seconds": 0.161804
+      }
+    ],
+    "environment": {
+      "python": "3.13.0",
+      "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "visualsync": "0.5.0a1",
+      "power_state": "not recorded",
+      "storage_device": "not recorded",
+      "system_memory_pressure": "not recorded",
+      "model_versions": {},
+      "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+      "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+      "hw.model": "unknown",
+      "hw.memsize": "unknown",
+      "machdep.cpu.brand_string": "unknown",
+      "speech_dependencies": {
+        "numpy": "2.5.5",
+        "cv2": "4.14.0.94",
+        "av": "17.1.0",
+        "torch": "2.15.0",
+        "scipy": "1.18.1",
+        "python_speech_features": "0.6",
+        "webrtcvad": "2.0.14.post1"
+      }
+    },
+    "predictions": [
+      {
+        "video_id": "CAM_91",
+        "audio_id": "REC_12",
+        "offset": "-4/25",
+        "method": "speech-batch-v1",
+        "status": "proposed",
+        "confidence": "uncalibrated"
+      }
+    ],
+    "metrics": {
+      "eligible_pairs": 1,
+      "proposed_pairs": 1,
+      "correct_pairs": 1,
+      "pair_precision": 1.0,
+      "pair_recall": 1.0,
+      "video_coverage": 0.5,
+      "audio_coverage": 0.3333333333333333,
+      "within_100ms": 1.0,
+      "timing_error_median_ms": 40.0,
+      "timing_error_p95_ms": 40.0,
+      "unmatched_video_false_match_rate": 0.0,
+      "unmatched_audio_false_match_rate": 0.0,
+      "unmatched_video_false_rejection_rate": 0.0,
+      "unmatched_audio_false_rejection_rate": 0.0,
+      "unmatched_videos": [
+        "BROLL"
+      ],
+      "unmatched_audio": [
+        "silent",
+        "unrelated"
+      ],
+      "high_confidence_precision": null
+    },
+    "stages_seconds": {
+      "feature_extraction": 7.005813541996758,
+      "candidate_retrieval": 0.033027625002432615,
+      "candidate_refinement": 0.23576495796442032,
+      "global_assignment": 0.1923942919820547,
+      "probe_and_index": 0.34992087504360825,
+      "source_verification": 0.0011345839593559504
+    },
+    "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef"
+  },
+  "after": {
+    "cold_analysis_seconds": [
+      8.952733792015351,
+      8.376720917003695,
+      8.027879250003025
+    ],
+    "warm_analysis_seconds": [
+      2.0497803749749437
+    ],
+    "runs": [
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 8.952733792015351,
+        "elapsed_seconds": 9.555667750013527,
+        "peak_rss_bytes": 820576256,
+        "largest_child_peak_rss_bytes": 53968896,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.703913,
+        "cpu_system_seconds": 1.6937849999999999
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 8.376720917003695,
+        "elapsed_seconds": 8.903351125016343,
+        "peak_rss_bytes": 843038720,
+        "largest_child_peak_rss_bytes": 54149120,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.732697,
+        "cpu_system_seconds": 1.768035
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "analysis_seconds": 8.027879250003025,
+        "elapsed_seconds": 8.560879750002641,
+        "peak_rss_bytes": 846774272,
+        "largest_child_peak_rss_bytes": 53624832,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.700672,
+        "cpu_system_seconds": 1.530924
+      },
+      {
+        "kind": "seed",
+        "complete": true,
+        "analysis_seconds": 9.12066487496486,
+        "elapsed_seconds": 9.596927625010721,
+        "peak_rss_bytes": 846151680,
+        "largest_child_peak_rss_bytes": 54018048,
+        "cache_hits": 0,
+        "cpu_user_seconds": 12.865058,
+        "cpu_system_seconds": 2.03899
+      },
+      {
+        "kind": "warm",
+        "complete": true,
+        "analysis_seconds": 2.0497803749749437,
+        "elapsed_seconds": 2.3603934159618802,
+        "peak_rss_bytes": 125403136,
+        "largest_child_peak_rss_bytes": 53690368,
+        "cache_hits": 5,
+        "cpu_user_seconds": 1.498717,
+        "cpu_system_seconds": 0.191251
+      }
+    ],
+    "environment": {
+      "python": "3.13.0",
+      "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "visualsync": "0.5.0a1",
+      "power_state": "not recorded",
+      "storage_device": "not recorded",
+      "system_memory_pressure": "not recorded",
+      "model_versions": {},
+      "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+      "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+      "hw.model": "unknown",
+      "hw.memsize": "unknown",
+      "machdep.cpu.brand_string": "unknown",
+      "speech_dependencies": {
+        "numpy": "2.5.5",
+        "cv2": "4.14.0.94",
+        "av": "17.1.0",
+        "torch": "2.15.0",
+        "scipy": "1.18.1",
+        "python_speech_features": "0.6",
+        "webrtcvad": "2.0.14.post1"
+      }
+    },
+    "predictions": [
+      {
+        "video_id": "CAM_91",
+        "audio_id": "REC_12",
+        "offset": "-4/25",
+        "method": "speech-batch-v1",
+        "status": "proposed",
+        "confidence": "uncalibrated"
+      }
+    ],
+    "metrics": {
+      "eligible_pairs": 1,
+      "proposed_pairs": 1,
+      "correct_pairs": 1,
+      "pair_precision": 1.0,
+      "pair_recall": 1.0,
+      "video_coverage": 0.5,
+      "audio_coverage": 0.3333333333333333,
+      "within_100ms": 1.0,
+      "timing_error_median_ms": 40.0,
+      "timing_error_p95_ms": 40.0,
+      "unmatched_video_false_match_rate": 0.0,
+      "unmatched_audio_false_match_rate": 0.0,
+      "unmatched_video_false_rejection_rate": 0.0,
+      "unmatched_audio_false_rejection_rate": 0.0,
+      "unmatched_videos": [
+        "BROLL"
+      ],
+      "unmatched_audio": [
+        "silent",
+        "unrelated"
+      ],
+      "high_confidence_precision": null
+    },
+    "stages_seconds": {
+      "feature_extraction": 8.041603750025388,
+      "candidate_retrieval": 0.024028874991927296,
+      "candidate_refinement": 0.2391422080108896,
+      "global_assignment": 0.22433154203463346,
+      "probe_and_index": 0.36915208300342783,
+      "source_verification": 0.0011871670139953494
+    },
+    "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef"
+  },
+  "scaling": [
+    {
+      "mode": "audio-old",
+      "seconds": 180,
+      "elapsed": 0.42519266705494374,
+      "peak_rss_bytes": 396918784,
+      "windows": 4495,
+      "checksum": -4707370.307851247
+    },
+    {
+      "mode": "audio-new",
+      "seconds": 180,
+      "elapsed": 0.2221817079698667,
+      "peak_rss_bytes": 97353728,
+      "windows": 4495,
+      "checksum": -4707370.307851252
+    },
+    {
+      "mode": "audio-new",
+      "seconds": 1800,
+      "elapsed": 1.5849670000025071,
+      "peak_rss_bytes": 147800064,
+      "windows": 44995,
+      "checksum": -47120308.17363268
+    },
+    {
+      "mode": "retrieval",
+      "duration_seconds": 120,
+      "video_count": 20,
+      "audio_count": 20,
+      "old_seconds": 3.961838582996279,
+      "new_seconds": 1.9649101669783704,
+      "exact_parity": true
+    }
+  ],
+  "inference": {
+    "environment": {
+      "python": "3.13.0",
+      "os": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+      "architecture": "arm64",
+      "visualsync": "0.5.0a1",
+      "power_state": "not recorded",
+      "storage_device": "not recorded",
+      "system_memory_pressure": "not recorded",
+      "model_versions": {},
+      "ffmpeg": "ffmpeg version 9.0.2 Copyright (c) 2000-2026 the FFmpeg developers",
+      "ffprobe": "ffprobe version 9.0.2 Copyright (c) 2007-2026 the FFmpeg developers",
+      "hw.model": "Mac14,9",
+      "hw.memsize": "17179869184",
+      "machdep.cpu.brand_string": "Apple M2 Pro"
+    },
+    "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+    "input_shapes": {
+      "visual": [
+        8,
+        3,
+        5,
+        224,
+        224
+      ],
+      "audio": [
+        32,
+        1,
+        13,
+        20
+      ]
+    },
+    "cpu": [
+      {
+        "threads": 1,
+        "kind": "visual",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.13394762546522543,
+        "samples_seconds": [
+          0.13464045897126198,
+          0.13413266697898507,
+          0.12282658298499882,
+          0.12256858299952,
+          0.13376258395146579,
+          0.16140870901290327,
+          0.150879165972583,
+          0.12448808300541714
+        ]
+      },
+      {
+        "threads": 1,
+        "kind": "audio",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.0810751045064535,
+        "samples_seconds": [
+          0.08226841600844637,
+          0.07789274997776374,
+          0.07260204199701548,
+          0.09801983297802508,
+          0.09273420902900398,
+          0.07974433299386874,
+          0.08101825002813712,
+          0.08113195898476988
+        ]
+      },
+      {
+        "threads": 2,
+        "kind": "visual",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.08669960449333303,
+        "samples_seconds": [
+          0.08538525004405528,
+          0.08371441601775587,
+          0.083478250016924,
+          0.08558562496909872,
+          0.097804167016875,
+          0.1259263749816455,
+          0.08845841599395499,
+          0.08781358401756734
+        ]
+      },
+      {
+        "threads": 2,
+        "kind": "audio",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.062488958006724715,
+        "samples_seconds": [
+          0.06287108297692612,
+          0.06028295902069658,
+          0.05997704202309251,
+          0.06210683303652331,
+          0.061017958039883524,
+          0.06497208296786994,
+          0.06542437500320375,
+          0.06396929197944701
+        ]
+      },
+      {
+        "threads": 4,
+        "kind": "visual",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.057689999986905605,
+        "samples_seconds": [
+          0.05736287496984005,
+          0.06368245795601979,
+          0.05721487500704825,
+          0.05801712500397116,
+          0.056211791990790516,
+          0.053191499959211797,
+          0.05812429200159386,
+          0.0606872079661116
+        ]
+      },
+      {
+        "threads": 4,
+        "kind": "audio",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.06047114549437538,
+        "samples_seconds": [
+          0.06102600001031533,
+          0.059525541961193085,
+          0.07045987498713657,
+          0.06987945799482986,
+          0.07358904200373217,
+          0.0582074589910917,
+          0.05696241703117266,
+          0.05991629097843543
+        ]
+      },
+      {
+        "threads": 8,
+        "kind": "visual",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.06216508348006755,
+        "samples_seconds": [
+          0.07066712499363348,
+          0.06024966697441414,
+          0.05888504203176126,
+          0.06565637502353638,
+          0.07206129201222211,
+          0.06408049998572096,
+          0.054350666992831975,
+          0.05421533400658518
+        ]
+      },
+      {
+        "threads": 8,
+        "kind": "audio",
+        "max_absolute_error": 0.0,
+        "mean_absolute_error": 0.0,
+        "within_tolerance": true,
+        "relative_tolerance": 0.0001,
+        "absolute_tolerance": 0.0001,
+        "median_seconds": 0.0576179375348147,
+        "samples_seconds": [
+          0.05932179099181667,
+          0.056179083010647446,
+          0.054509000037796795,
+          0.054408458003308624,
+          0.05689575005089864,
+          0.060941083007492125,
+          0.05834012501873076,
+          0.05912454199278727
+        ]
+      }
+    ],
+    "coreml": [
+      {
+        "kind": "visual",
+        "compute_units": "ALL",
+        "precision": "FLOAT32",
+        "status": "failed",
+        "error": "TypeError: only 0-dimensional arrays can be converted to Python scalars"
+      },
+      {
+        "kind": "audio",
+        "compute_units": "ALL",
+        "precision": "FLOAT32",
+        "status": "failed",
+        "error": "TypeError: only 0-dimensional arrays can be converted to Python scalars"
+      }
+    ],
+    "production_backend": "cpu",
+    "backend_selection": "unchanged",
+    "limitations": [
+      "Single batch per modality; no production accuracy or full-pipeline accelerator qualification.",
+      "Latency excludes warm-up, model conversion, startup and media preprocessing."
+    ],
+    "coremltools_version": "9.0"
+  }
+}

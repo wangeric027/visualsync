@@ -16,7 +16,9 @@ def rss_bytes(value,system=None):
 
 
 def summarize(runs):
-    return {'runs':runs,'all_runs_complete':bool(runs) and all(r.get('complete',False) for r in runs),
+    complete=([r['kind'] for r in runs]==['cold','cold','cold','seed','warm'] and
+              all(r.get('complete',False) and r.get('exit_code',0)==0 for r in runs))
+    return {'runs':runs,'all_runs_complete':complete,'status':'complete' if complete else 'failed',
             'cold_analysis_seconds':[r.get('analysis_seconds') for r in runs if r['kind']=='cold'],
             'warm_analysis_seconds':[r.get('analysis_seconds') for r in runs if r['kind']=='warm'],
             'release_gate_eligible':False,'reference_gate':'unvalidated',
@@ -40,15 +42,20 @@ def run_profile(manifest,models,directory,channel=0,max_offset=30,top_k=5,with_s
         request={**config,'kind':kind,'directory':str(run),'cache':str(directory/'features')}
         request_path=run/'request.json'; _write_report(request_path,request)
         started=perf_counter()
-        with (run/'worker.log').open('w') as log:
-            process=subprocess.run([sys.executable,'-m','visualsync.performance',str(request_path)],
-                                   stdout=log,stderr=subprocess.STDOUT,timeout=6*3600)
+        error=None
+        try:
+            with (run/'worker.log').open('w') as log:
+                process=subprocess.run([sys.executable,'-m','visualsync.performance',str(request_path)],
+                                       stdout=log,stderr=subprocess.STDOUT,timeout=6*3600)
+            code=process.returncode
+        except (OSError,subprocess.TimeoutExpired) as exc:
+            code=-1; error=f'{type(exc).__name__}: {exc}'
         row={'kind':kind,'complete':False,'elapsed_seconds':perf_counter()-started,
-             'exit_code':process.returncode,'directory':str(run)}
+             'exit_code':code,'directory':str(run),'error':error}
         if (run/'measurement.json').exists(): row.update(json.loads((run/'measurement.json').read_text()))
         rows.append(row)
         # An invalid seed cannot be presented as a meaningful warm-cache measurement.
-        if process.returncode: break
+        if code: break
     summary=summarize(rows); summary['config']=config
     _write_report(directory/'summary.json',summary)
     return summary

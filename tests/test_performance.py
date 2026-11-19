@@ -25,9 +25,31 @@ class PerformanceTests(unittest.TestCase):
         rows[0]['complete']=False
         self.assertFalse(performance.summarize(rows)['all_runs_complete'])
 
+    def test_failed_worker_keeps_diagnostics_and_reports_failure(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory)
+            result=performance.run_profile(root/'missing.json',root/'models',root/'out')
+            self.assertEqual(result.get('status'),'failed')
+            self.assertFalse(result['all_runs_complete'])
+            self.assertEqual(len(result['runs']),1)
+            self.assertTrue(result['runs'][0]['error'])
+            self.assertTrue((root/'out/1-cold/calls.prof').exists())
+            self.assertEqual(json.loads((root/'out/summary.json').read_text()),result)
+
     def test_profile_refuses_existing_output_before_launching_work(self):
         with tempfile.TemporaryDirectory() as directory:
             target=Path(directory); marker=target/'keep'; marker.write_text('original')
             with self.assertRaises(FileExistsError):
                 performance.run_profile(target/'missing.json',target/'models',target)
             self.assertEqual(marker.read_text(),'original')
+
+class InferenceProfileTests(unittest.TestCase):
+    def test_comparison_rejects_shape_mismatch_and_nonfinite_outputs(self):
+        import numpy as np
+        from visualsync import inference_profile
+        reference=np.ones((2,4),np.float32)
+        self.assertTrue(inference_profile.compare_embeddings(reference,reference)['within_tolerance'])
+        changed=reference.copy(); changed[0,0]+=.1
+        self.assertFalse(inference_profile.compare_embeddings(reference,changed)['within_tolerance'])
+        for invalid in (np.ones((1,4)),np.full((2,4),np.nan)):
+            with self.assertRaises(ValueError): inference_profile.compare_embeddings(reference,invalid)
