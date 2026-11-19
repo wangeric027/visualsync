@@ -61,6 +61,14 @@ def main(argv=None) -> int:
     match.add_argument('--top-k', type=int, default=5)
     match.add_argument('--cache', type=Path)
     match.add_argument('--with-slate', action='store_true')
+    profile = commands.add_parser('profile', help='Three isolated cold runs and a separate seed/warm profile')
+    profile.add_argument('manifest', type=Path)
+    profile.add_argument('--models', type=Path, required=True)
+    profile.add_argument('--output', type=Path, required=True, help='New output directory')
+    profile.add_argument('--channel', type=int, default=0)
+    profile.add_argument('--max-offset', type=float, default=30)
+    profile.add_argument('--top-k', type=int, default=5)
+    profile.add_argument('--with-slate', action='store_true')
     decide = commands.add_parser('decide', help='Explicitly approve or reject a saved batch candidate; no export')
     decide.add_argument('--database', type=Path, required=True)
     decide.add_argument('--run-id', required=True)
@@ -70,7 +78,10 @@ def main(argv=None) -> int:
     decide.add_argument('--offset', help='Optional manually reviewed source offset in seconds or rational form')
     args = parser.parse_args(argv)
     try:
-        if args.command == 'match':
+        if args.command == 'profile':
+            from .performance import run_profile
+            result=run_profile(args.manifest,args.models,args.output,args.channel,args.max_offset,args.top_k,args.with_slate)
+        elif args.command == 'match':
             from .batch_runner import discover_assets, run_batch
             inputs,ignored=discover_assets(args.videos,args.audio)
             result=run_batch(inputs,args.database,args.report,args.models,args.channel,args.max_offset,

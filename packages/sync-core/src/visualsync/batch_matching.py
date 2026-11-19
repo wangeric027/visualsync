@@ -7,27 +7,49 @@ from .speech import validate_search
 from .speech_alignment import _intervals
 
 
+class RetrievalFeatures:
+    """Compact means only; no full feature sequence retained."""
+    def __init__(self,times,values,signature,kind):
+        self.times=times; self.values=values; self.signature=signature; self.kind=kind
+
+
+def prepare_retrieval(sequence,kind):
+    sequence.validate()
+    if kind=='video':
+        rows=_intervals(sequence)
+    elif kind=='audio':
+        rows=[]
+        for i,t in enumerate(sequence.times[:-24]):
+            if t%5: continue
+            end=i+25
+            if (sequence.times[end-1]-t==24 and np.all(sequence.groups[i:end]==sequence.groups[i])
+                and np.all(sequence.quality[i:end]>=.5)):
+                rows.append(np.arange(i,end))
+    else:
+        raise ValueError('Retrieval kind must be video or audio')
+    times=np.asarray([sequence.times[r[0]] for r in rows],dtype=np.int64)
+    values=np.asarray([sequence.values[r].mean(axis=0) for r in rows])
+    return RetrievalFeatures(times,values.reshape(-1,sequence.values.shape[1]),sequence.signature,kind)
+
+
 def coarse_score(visual,audio,max_offset=30):
-    validate_search(max_offset); visual.validate(); audio.validate()
-    if visual.signature!=audio.signature or visual.values.shape[1]!=audio.values.shape[1]:
+    validate_search(max_offset)
+    if not isinstance(visual,RetrievalFeatures): visual=prepare_retrieval(visual,'video')
+    if not isinstance(audio,RetrievalFeatures): audio=prepare_retrieval(audio,'audio')
+    if (visual.signature!=audio.signature or visual.values.shape[1]!=audio.values.shape[1]
+        or visual.kind!='video' or audio.kind!='audio'):
         raise ValueError('Incompatible retrieval features')
-    intervals=_intervals(visual)
     empty={'distance':None,'offset':None,'coverage':0.}
-    if len(intervals)<3 or len(audio.times)<25: return empty
-    starts=[]; pooled=[]
-    for i,t in enumerate(audio.times[:-24]):
-        if t%5: continue
-        end=i+25
-        if (audio.times[end-1]-t==24 and np.all(audio.groups[i:end]==audio.groups[i])
-            and np.all(audio.quality[i:end]>=.5)):
-            starts.append(t); pooled.append(audio.values[i:end].mean(axis=0))
-    if not starts: return empty
-    starts=np.asarray(starts); pooled=np.asarray(pooled)
-    vtimes=np.array([visual.times[r[0]] for r in intervals])
-    values=np.array([visual.values[r].mean(axis=0) for r in intervals])
-    minimum=max(3,math.ceil(.6*len(intervals))); best=None
+    if len(visual.times)<3 or not len(audio.times): return empty
+    starts=audio.times; pooled=audio.values; vtimes=visual.times; values=visual.values
+    minimum=max(3,math.ceil(.6*len(vtimes))); best=None
     limit=int(max_offset*25)
-    for shift in range(-limit,limit+1,5):
+    # Only remove shifts with zero possible temporal overlap. Preserve the original
+    # step-grid phase even when max_offset does not land on a 200 ms boundary.
+    lower=max(-limit,int(starts[0]-vtimes[-1]-2))
+    upper=min(limit,int(starts[-1]-vtimes[0]+2))
+    lower += (-limit-lower)%5
+    for shift in range(lower,upper+1,5):
         target=vtimes+shift
         right=np.minimum(np.searchsorted(starts,target),len(starts)-1)
         left=np.maximum(right-1,0)

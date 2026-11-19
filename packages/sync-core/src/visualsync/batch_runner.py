@@ -113,5 +113,10 @@ def run_batch(inputs,database,report,models,channel=0,max_offset=30,top_k=5,cach
         state['metrics']=evaluate(truth,predictions,{a.id for a in inputs.assets if a.kind=='video'},
                                   {a.id for a in inputs.assets if a.kind=='audio'})
         state['evaluation_seconds']=perf_counter()-evaluation_started
+    # Final timing and metrics must survive reopening the project. This final metadata
+    # write is outside analysis_seconds, as are accuracy evaluation and report serialization.
+    state['timing_contract']['excluded'].append('final timing/metrics metadata write')
+    with AssetStore(database) as store:
+        store.save_review(run_id,state)
     _write_report(report,state)
     return state

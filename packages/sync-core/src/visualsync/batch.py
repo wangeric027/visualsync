@@ -7,7 +7,7 @@ from .media import fingerprint
 from .speech import validate_search
 from .speech_models import ModelBundle, SyncNetEncoder, require_speech
 from .speech_features import cache_key, load_features, save_features
-from .batch_matching import coarse_score, shortlist, combine_evidence, resolve_matches
+from .batch_matching import coarse_score, prepare_retrieval, shortlist, combine_evidence, resolve_matches
 
 
 def validate_collection(inputs,channel,top_k,max_offset):
@@ -53,7 +53,8 @@ def analyze_batch(inputs,models,channel=0,max_offset=30,top_k=5,cache=None,with_
     validate_collection(inputs,channel,top_k,max_offset); require_speech()
     bundle=ModelBundle(models); encoder=None
     state={'extraction':[],'asset_errors':list(asset_errors),'pair_evidence':[],
-           'retrieval':{'scores':[],'coarse_pairs':0,'refined_pairs':0,'top_k':top_k,'tie_margin':.5},
+           'retrieval':{'scores':[],'coarse_pairs':0,'refined_pairs':0,'top_k':top_k,'tie_margin':.5,
+                        'descriptor_builds':0,'descriptor_feature_loads':0,'temporary_feature_copies':0},
            'model_signature':bundle.signature,'model_sha256':bundle.hashes,'device':'cpu',
            'stages_seconds':{},'predictions':[],'approved':[],'decision_warnings':[]}
     def checkpoint():
@@ -63,6 +64,7 @@ def analyze_batch(inputs,models,channel=0,max_offset=30,top_k=5,cache=None,with_
         started=perf_counter()
         for index,asset in enumerate(inputs.assets):
             if asset.id in bad: continue
+            asset_started=perf_counter()
             try:
                 if fingerprint(asset.path)!=asset.sha256: raise ValueError('Source checksum changed')
                 ch=channel if asset.kind=='audio' else None
@@ -78,11 +80,17 @@ def analyze_batch(inputs,models,channel=0,max_offset=30,top_k=5,cache=None,with_
                 features.validate()
                 if fingerprint(asset.path)!=asset.sha256: raise ValueError('Source changed during extraction')
                 if cached is not None and not hit: save_features(cached,features,meta)
-                working=Path(temporary)/f'{index}.npz'
-                save_features(working,features,meta); bank[asset.id]=(working,key)
+                if cached is not None:
+                    working=cached
+                else:
+                    working=Path(temporary)/f'{index}.npz'
+                    save_features(working,features,meta)
+                    state['retrieval']['temporary_feature_copies']+=1
+                bank[asset.id]=(working,key)
                 # Dense arrays and full PTS metadata stay on disk, not in collection RAM.
                 state['extraction'].append({'asset_id':asset.id,'feature_count':len(features.times),
                     'cache_hit':hit,'channel':ch,'source_sha256':asset.sha256,
+                    'feature_seconds':perf_counter()-asset_started,
                     'time_origin':meta.get('time_origin'),'source_sample_rate':meta.get('source_sample_rate')})
                 del features
                 if with_slate:
@@ -106,16 +114,29 @@ def analyze_batch(inputs,models,channel=0,max_offset=30,top_k=5,cache=None,with_
             return load_features(path,key,bundle.signature)
         videos=[a.id for a in inputs.assets if a.kind=='video']; audios=[a.id for a in inputs.assets if a.kind=='audio']
         started=perf_counter()
+        # At most 12 pooled windows per video; one audio descriptor at a time.
+        # Dense feature arrays are released before the next source is loaded.
+        visual_descriptors={}
         for v in sorted(set(videos)&bank.keys()):
             visual,_=load(v)
-            for a in sorted(set(audios)&bank.keys()):
-                audio,_=load(a)
-                score=coarse_score(visual,audio,max_offset)
+            visual_descriptors[v]=prepare_retrieval(visual,'video')
+            state['retrieval']['descriptor_builds']+=1
+            state['retrieval']['descriptor_feature_loads']+=1
+            del visual
+        for a in sorted(set(audios)&bank.keys()):
+            audio,_=load(a)
+            descriptor=prepare_retrieval(audio,'audio')
+            state['retrieval']['descriptor_builds']+=1
+            state['retrieval']['descriptor_feature_loads']+=1
+            del audio
+            for v,visual in visual_descriptors.items():
+                score=coarse_score(visual,descriptor,max_offset)
                 state['retrieval']['scores'].append({'video_id':v,'audio_id':a,**score})
                 state['retrieval']['coarse_pairs']+=1
-                del audio
-            del visual
+            del descriptor
             checkpoint()
+        del visual_descriptors
+        state['retrieval']['scores'].sort(key=lambda row:(row['video_id'],row['audio_id']))
         candidates=shortlist(state['retrieval']['scores'],top_k)
         selected={(r['video_id'],r['audio_id']) for r in candidates}
         for row in state['retrieval']['scores']: row['selected']=(row['video_id'],row['audio_id']) in selected
