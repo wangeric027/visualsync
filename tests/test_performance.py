@@ -15,7 +15,8 @@ class PerformanceTests(unittest.TestCase):
 
     def test_summary_separates_cold_warm_and_never_qualifies_demo(self):
         rows=[{'kind':kind,'complete':True,'analysis_seconds':seconds,'elapsed_seconds':seconds+1,
-               'cache_hits':hits} for kind,seconds,hits in
+               'cache_hits':hits,'asset_count':5,'extracted_assets':5,'manifest_sha256':'a'*64,
+               'model_signature':'model'} for kind,seconds,hits in
               [('cold',9,0),('cold',8,0),('cold',10,0),('seed',8,0),('warm',2,5)]]
         result=performance.summarize(rows)
         self.assertEqual(result['cold_analysis_seconds'],[9,8,10])
@@ -24,6 +25,32 @@ class PerformanceTests(unittest.TestCase):
         self.assertEqual(result['reference_gate'],'unvalidated')
         rows[0]['complete']=False
         self.assertFalse(performance.summarize(rows)['all_runs_complete'])
+
+    def test_changed_workload_or_missing_warm_cache_cannot_count_as_valid_measurement(self):
+        rows=[{'kind':kind,'complete':True,'analysis_seconds':1,'cache_hits':5 if kind=='warm' else 0,
+               'asset_count':5,'extracted_assets':5,'manifest_sha256':'a'*64,'model_signature':'model'}
+              for kind in ('cold','cold','cold','seed','warm')]
+        self.assertTrue(performance.summarize(rows)['all_runs_complete'])
+        rows[4]['cache_hits']=0
+        summary=performance.summarize(rows)
+        self.assertFalse(summary['all_runs_complete'])
+        self.assertEqual(summary['warm_analysis_seconds'],[])
+        rows[4]['cache_hits']=5; rows[1]['manifest_sha256']='b'*64
+        summary=performance.summarize(rows)
+        self.assertFalse(summary['all_runs_complete'])
+        self.assertEqual(summary['cold_analysis_seconds'],[1,1])
+        rows[1]['manifest_sha256']='a'*64; rows[2]['complete']=False
+        self.assertEqual(performance.summarize(rows)['cold_analysis_seconds'],[1,1])
+
+    def test_worker_refuses_changed_manifest_before_model_loading(self):
+        from visualsync.fixtures import create_fixture
+        with tempfile.TemporaryDirectory() as directory:
+            root=Path(directory); manifest=create_fixture(root/'media'); out=root/'run';out.mkdir()
+            request={'directory':str(out),'manifest':str(manifest),'expected_manifest_sha256':'0'*64}
+            self.assertEqual(performance._worker(request),1)
+            row=json.loads((out/'measurement.json').read_text())
+            self.assertIn('Manifest changed',row['error'])
+            self.assertFalse((out/'project.sqlite3').exists())
 
     def test_failed_worker_keeps_diagnostics_and_reports_failure(self):
         with tempfile.TemporaryDirectory() as directory:

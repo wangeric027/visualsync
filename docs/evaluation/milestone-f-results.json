@@ -525,5 +525,86 @@
       "Latency excludes warm-up, model conversion, startup and media preprocessing."
     ],
     "coremltools_version": "9.0"
+  },
+  "final_verification": {
+    "status": "complete",
+    "all_runs_complete": true,
+    "cold_analysis_seconds": [
+      8.268651166989002,
+      7.512335542007349,
+      7.449623875028919
+    ],
+    "warm_analysis_seconds": [
+      2.1126156669924967
+    ],
+    "release_gate_eligible": false,
+    "reference_gate": "unvalidated",
+    "runs": [
+      {
+        "kind": "cold",
+        "complete": true,
+        "measurement_valid": true,
+        "validation_errors": [],
+        "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef",
+        "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+        "cache_hits": 0,
+        "asset_count": 5,
+        "extracted_assets": 5,
+        "analysis_seconds": 8.268651166989002,
+        "peak_rss_bytes": 840630272
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "measurement_valid": true,
+        "validation_errors": [],
+        "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef",
+        "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+        "cache_hits": 0,
+        "asset_count": 5,
+        "extracted_assets": 5,
+        "analysis_seconds": 7.512335542007349,
+        "peak_rss_bytes": 844660736
+      },
+      {
+        "kind": "cold",
+        "complete": true,
+        "measurement_valid": true,
+        "validation_errors": [],
+        "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef",
+        "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+        "cache_hits": 0,
+        "asset_count": 5,
+        "extracted_assets": 5,
+        "analysis_seconds": 7.449623875028919,
+        "peak_rss_bytes": 850460672
+      },
+      {
+        "kind": "seed",
+        "complete": true,
+        "measurement_valid": true,
+        "validation_errors": [],
+        "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef",
+        "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+        "cache_hits": 0,
+        "asset_count": 5,
+        "extracted_assets": 5,
+        "analysis_seconds": 7.400889749987982,
+        "peak_rss_bytes": 845578240
+      },
+      {
+        "kind": "warm",
+        "complete": true,
+        "measurement_valid": true,
+        "validation_errors": [],
+        "manifest_sha256": "b3357494e004027af8bcf87fd176c5e66a4147bd0c6d6c14ca2f00e6677f6aef",
+        "model_signature": "d06dd82974063143a1a39f367ad28244a0ad0350ef2d8d3bc52ff5cbd182e206",
+        "cache_hits": 5,
+        "asset_count": 5,
+        "extracted_assets": 5,
+        "analysis_seconds": 2.1126156669924967,
+        "peak_rss_bytes": 125632512
+      }
+    ]
   }
 }

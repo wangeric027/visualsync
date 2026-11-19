@@ -28,7 +28,7 @@ def prepare_retrieval(sequence,kind):
     else:
         raise ValueError('Retrieval kind must be video or audio')
     times=np.asarray([sequence.times[r[0]] for r in rows],dtype=np.int64)
-    values=np.asarray([sequence.values[r].mean(axis=0) for r in rows],dtype=sequence.values.dtype)
+    values=np.asarray([sequence.values[r].mean(axis=0) for r in rows])
     return RetrievalFeatures(times,values.reshape(-1,sequence.values.shape[1]),sequence.signature,kind)
 
 

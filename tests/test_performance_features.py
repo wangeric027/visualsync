@@ -33,7 +33,7 @@ class PerformanceFeatureTests(unittest.TestCase):
             groups=np.zeros(n,np.int64); groups[n//3:]=1
             quality=np.ones(n,np.float32)
             if case%3==0: quality[40:60]=0
-            values=rng.normal(size=(n,16)).astype(np.float32)
+            values=(rng.integers(-10,10,(n,16)) if case%4==0 else rng.normal(size=(n,16)).astype(np.float32))
             v=FeatureSequence(times,values,groups,quality,'test')
             a=FeatureSequence(times+13,values+.1,groups,quality,'test')
             for limit in (.13,3,30):

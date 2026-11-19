@@ -1,12 +1,12 @@
 # Milestone F — performance engineering
 
-November 18, 2026. Implementation on `codex/milestone-f`, stacked on E.
+Started November 18; final verification November 19, 2026. Implementation on `codex/milestone-f`, stacked on E.
 
 The profiling, bounded preprocessing, cache reuse and retrieval improvements are implemented. **The full Milestone F exit gate is not met:** the required representative B1–B5 datasets and target M1/8-GB reference machine are not available. No 600-second qualification or production accuracy claim is made.
 
 ## What changed
 
-- `visualsync profile` produces three fresh-process cold runs, one cache-seeding run and one separate warm run. Each has its own SQLite database, JSON accuracy report, cProfile file, call timing summary and process resource counters. Failed runs retain diagnostics and return failure. Existing output directories are refused.
+- `visualsync profile` produces three fresh-process cold runs, one cache-seeding run and one separate warm run. Each has its own SQLite database, JSON accuracy report, cProfile file, call timing summary and process resource counters. The manifest identity is pinned across workers; summaries require matching model identity, complete extraction, zero cold cache hits and full warm cache reuse. Failed or inconsistent measurements retain diagnostics, return failure and stay out of valid timing lists. Existing output directories are refused.
 - Batch reports include per-asset feature time, stage time, descriptor/load counts and cache hits. Final timing and accuracy fields now survive reopening the SQLite project.
 - Audio MFCC preprocessing uses bounded blocks with original global pre-emphasis, frame alignment and final padding. Numerical parity is tested against the upstream whole-signal recipe. VAD, source offsets and thresholds are unchanged.
 - Retrieval prepares each asset's descriptors once, keeps only compact visual descriptors and one audio descriptor in memory, and eliminates only offsets with no possible overlap. Candidate ties, coverage and final assignment remain unchanged. Valid feature-cache files are reused directly without a redundant compressed temporary copy; corrupt caches still fail safely.
@@ -26,11 +26,11 @@ Host: Apple M2 Pro, 16 GiB RAM, macOS 26.6.2; Python 3.13, PyTorch 2.15.0, NumPy
 
 RSS means process lifetime high-water memory; synthetic audio generation is also included. It does not measure aggregate concurrent process-tree memory. Profiling reports largest reaped child RSS and child CPU time separately. GPU utilization, system swap, thermal state and disk throughput are explicitly unmeasured. cProfile overhead is included. Cold feature analysis does not clear the OS filesystem cache. Export time is excluded.
 
-The demo has two videos and three WAVs, including black-picture, silent and reversed-audio distractors. Both versions propose the same true pair at `-4/25` seconds, leave distractors unmatched and have the same 40 ms labeled timing error. All five before/after runs preserve predictions, accuracy metrics and best-candidate distances. This is a tiny existing upstream demo derivative, not independent production validation. Raw machine-readable measurements are in [milestone-f-results.json](milestone-f-results.json).
+The demo has two videos and three WAVs, including black-picture, silent and reversed-audio distractors. Both versions propose the same true pair at `-4/25` seconds, leave distractors unmatched and have the same 40 ms labeled timing error. All five before/after runs preserve predictions, accuracy metrics and best-candidate distances. This is a tiny existing upstream demo derivative, not independent production validation. After the review fixes, a fresh validated profile recorded cold runs of 8.269 / 7.512 / 7.450 seconds and a 2.113-second warm run. All five preserved the complete E retrieval scores, pair evidence including alternatives, predictions and accuracy metrics. Raw machine-readable measurements are in [milestone-f-results.json](milestone-f-results.json).
 
 ## Apple Silicon inference decision
 
-Four CPU threads remain the default. A real batch of eight visual windows took about 55 ms at four threads versus 52 ms at eight; the 32-window audio batch took about 54 ms versus 58 ms. Outputs were exactly equal across 1/2/4/8 threads on these inputs. The tradeoff does not justify a default change or new user setting.
+Four CPU threads remain the default. A real batch of eight visual windows took 57.69 ms at four threads versus 62.17 ms at eight; the 32-window audio batch took 60.47 ms versus 57.62 ms. Outputs were exactly equal across 1/2/4/8 threads on these inputs. The tradeoff does not justify a default change or new user setting.
 
 Core ML Tools 9.0 conversion failed for both branches at the Torch `int` operation with `TypeError: only 0-dimensional arrays can be converted to Python scalars`. Its log warns that PyTorch 2.15.0 is untested (latest tested version reported as 2.7.0). Therefore no Core ML runtime speed or numerical parity result is available, and CPU remains the production backend. This is a toolchain compatibility result, not proof that the network cannot run on Apple accelerators. Core ML dependencies were installed only in a temporary evaluation directory, not the app environment.
 
